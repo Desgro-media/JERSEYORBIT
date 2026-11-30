@@ -13,6 +13,9 @@ export const IDLE_MINUTES = 60; // and after this long without doing anything
 export const MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 200;
 export const ROLES = ['owner', 'staff'];
+// what a guesser tries first. Without these, a password must still have MIN_OWN characters of its own.
+const GUESSABLE = /password|passw0rd|jerseyorbit|qwerty|12345678|87654321|letmein|iloveyou|welcome|admin/g;
+const MIN_OWN = 8;
 
 const derive = (password, salt, { N, r, p }) => scrypt(password.normalize('NFKC'), salt, KEY_LENGTH, { N, r, p, maxmem: 128 * N * r * 2 });
 
@@ -39,6 +42,10 @@ export function passwordProblem(password, username) {
   if (password.length > MAX_PASSWORD) return `Password: at most ${MAX_PASSWORD} characters.`;
   if (username && password.toLowerCase().includes(username)) return 'Password: it must not contain the username.';
   if (new Set(password).size < 5) return 'Password: too simple. Use more different characters.';
+  // spaces and punctuation are ignored here, so "Jersey Orbit 2026!" counts as the shop's name
+  if (password.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '').replace(GUESSABLE, '').length < MIN_OWN) {
+    return 'Password: too easy to guess. Use a few unrelated words, not the shop’s name, “password” or number runs.';
+  }
   return null;
 }
 

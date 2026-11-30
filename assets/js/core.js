@@ -223,7 +223,8 @@
       for (const t of qt) {
         if (p._t.includes(t)) score += 3;
         else if (has(p._t, t)) score += 2;
-        else if (syn[t] && syn[t].length && syn[t].every((s) => has(p._t, s))) score += 1;
+        // own entries only: a search for "constructor" must not find the one every object has
+        else if (Object.prototype.hasOwnProperty.call(syn, t) && syn[t].length && syn[t].every((s) => has(p._t, s))) score += 1;
         else {
           ok = false;
           break;
@@ -257,9 +258,18 @@
   /* ---------- cart ---------- */
   const KEY = 'jo_cart_v1';
   const MAX_QTY = 10;
-  let state = JO.store.get(KEY, { items: [], note: '' });
-  if (!state || !Array.isArray(state.items)) state = { items: [], note: '' };
-  state.items = state.items.filter((i) => byVid.has(i.v));
+  /* The saved cart comes from the browser's storage, which anyone using the browser can edit. Only
+     whole quantities from 1 up (capped at MAX_QTY) of sizes in the catalog are kept. */
+  const readCart = () => {
+    const saved = JO.store.get(KEY, null) || {};
+    return {
+      items: (Array.isArray(saved.items) ? saved.items : [])
+        .filter((i) => i && byVid.has(i.v) && Number.isInteger(i.q) && i.q > 0)
+        .map((i) => ({ v: i.v, q: Math.min(MAX_QTY, i.q) })),
+      note: typeof saved.note === 'string' ? saved.note.slice(0, 500) : '',
+    };
+  };
+  let state = readCart();
   const save = () => JO.store.set(KEY, state);
 
   const cart = (JO.cart = {
@@ -323,7 +333,7 @@
   });
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
-    state = JO.store.get(KEY, { items: [], note: '' });
+    state = readCart();
     JO.emit('cart', { external: true });
   });
 

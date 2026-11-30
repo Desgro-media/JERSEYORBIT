@@ -195,7 +195,9 @@
   /* ---------- policies ---------- */
   R.policies = () => {
     const T = { shipping: 'Shipping Policy', refund: 'Return & Refund Policy' };
-    const key = T[new URLSearchParams(location.search).get('p')] ? new URLSearchParams(location.search).get('p') : 'shipping';
+    const asked = new URLSearchParams(location.search).get('p');
+    // only the two names above: "constructor" and the like exist on every object
+    const key = Object.prototype.hasOwnProperty.call(T, asked) ? asked : 'shipping';
     document.title = `${T[key]} — Jersey Orbit`;
     main.innerHTML = `<div class="wrap">${phead(T[key], '', T[key])}
       <div class="ptabs">${Object.entries(T).map(([k, v]) => `<a class="chip${k === key ? ' is-on' : ''}" href="policies.html?p=${k}">${esc(v)}</a>`).join('')}</div>
@@ -309,9 +311,16 @@
     const showProblem = (problem) => {
       const why = { sold_out: 'is sold out', gone: 'is no longer available' };
       const items = problem.error === 'ITEMS_UNAVAILABLE' ? problem.details || [] : [];
+      // the server doesn't name a jersey that was taken off the website, so its name comes from this page's catalog
+      const itemHtml = (d) => {
+        const known = JO.byVid(d.variantId);
+        const title = d.title || (known && known.p.t) || 'An item',
+          size = d.size || (known && known.v.s);
+        return `<li>${esc(title)}${size ? ` (${esc(size)})` : ''} ${d.reason === 'not_enough' ? `has only ${esc(d.left)} left` : why[d.reason] || 'is unavailable'}.</li>`;
+      };
       alertBox.innerHTML = `<b>${esc(problem.message)}</b>${
         items.length
-          ? `<ul style="margin:8px 0">${items.map((d) => `<li>${esc(d.title || 'An item')}${d.size ? ` (${esc(d.size)})` : ''} ${d.reason === 'not_enough' ? `has only ${esc(d.left)} left` : why[d.reason] || 'is unavailable'}.</li>`).join('')}</ul><a href="${mode.buyNow ? 'shop.html' : 'cart.html'}" style="text-decoration:underline">${mode.buyNow ? 'Back to categories' : 'Change your cart'}</a>`
+          ? `<ul style="margin:8px 0">${items.map(itemHtml).join('')}</ul><a href="${mode.buyNow ? 'shop.html' : 'cart.html'}" style="text-decoration:underline">${mode.buyNow ? 'Back to categories' : 'Change your cart'}</a>`
           : problem.error === 'TOTAL_CHANGED'
           ? ' <a href="" style="text-decoration:underline">Reload now</a>'
           : ''

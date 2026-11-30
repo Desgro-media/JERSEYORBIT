@@ -9,6 +9,11 @@ const SIZES = { small: 480, large: 1200 };
 const MAX_PIXELS = 60e6; // stops a tiny file that expands into a huge image
 const UPLOAD_NAME = /^uploads\/([0-9a-f-]{36}-(?:480|1200)\.webp)$/;
 
+/* Only the JPEG, PNG and WebP decoders may run. Otherwise a file posing as a photo (SVG, TIFF, GIF…)
+   is opened by its own decoder before it can be refused, and a flaw in any of those could be reached. */
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'] });
+
 export async function saveImage(buffer, uploadDir) {
   const open = () => sharp(buffer, { limitInputPixels: MAX_PIXELS });
   const bad = () => invalid('That file isn’t a photo we can read. Use a JPG, PNG or WebP image.');
