@@ -86,7 +86,29 @@ Accounts and security
 
 ## 7. Limits of this design
 
-- A plain static host cannot send security headers. The `<meta>` policy covers script and style rules, not framing.
+- A static host sends security headers only if it is told to. On Vercel, `vercel.json` does this. On a host that cannot, such as GitHub Pages, the `<meta>` policy covers script and style rules, not framing.
+- With no server, the order exists only as a WhatsApp message, which the customer can edit. Check every price and total before taking payment.
+- The sign-in limit counts attempts per network address, not per account, so that a stranger cannot lock the owner out. There is no second sign-in step.
+- A wildcard place or an order can be taken with a made-up phone number: numbers are not verified.
 - Row-level security does not restrict the table owner or a database superuser.
 - The table owner can remove the activity log's triggers. The least-privilege login cannot.
 - Rate limits are held in memory, so they assume one copy of the app.
+
+## 8. Second review: attacks to try (November 2026)
+
+The same code, checked by trying the attacks. "Held" means no change was needed.
+
+| Attack | Result |
+| --- | --- |
+| Type `/admin` | Held in the backend: every admin address needs a sign-in. The static live shop was serving the admin page files from `/server/admin/`, with the backend source, database schema and these notes. `.vercelignore` now publishes only the pages and `assets/`. |
+| Frame the shop on another site | The backend refused it. The static live shop did not: `vercel.json` now sends the backend's headers. |
+| Change the ID | Admin ids need a sign-in, and tracking needs the matching phone number. Fixed: ordering an unknown size id returned the name of a hidden jersey. |
+| API key in the browser, `.env` in Git, query the database | Held: no keys in the pages or in Git history. The database has row-level security. |
+| Edit the price, order -1 items, fake a payment | Held in the backend: prices come from the database, and only an admin marks an order paid. Fixed: the shop now drops impossible quantities from an edited saved cart. |
+| Redeem it 100 times | Held: the wildcard's daily limit is checked under a lock. There are no discount codes. |
+| Admin at sign-up | Held: there is no sign-up. |
+| Guess the sign-in | Rate limited, IPv6 by /64 block. Fixed: new passwords such as `password1234` are now refused. Existing passwords are not rechecked. |
+| Script in a name | Held: text is escaped, and the content security policy blocks inline scripts. |
+| Upload a non-photo | It was refused, but only after its decoder had opened it. Now only the JPEG, PNG and WebP decoders can run. |
+| A crafted link | Fixed: `shop.html?q=constructor` broke the search. |
+| Prompt injection | Does not apply: there is no AI feature. |

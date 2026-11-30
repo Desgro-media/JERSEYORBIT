@@ -4,14 +4,17 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import vm from 'node:vm';
+import sharp from 'sharp';
 import { buildApp } from '../src/app.js';
-import { removeAdmin, upsertAdmin } from '../src/auth.js';
+import { passwordProblem, removeAdmin, upsertAdmin } from '../src/auth.js';
 import { createDb } from '../src/db.js';
 import { setUpAppRole, TABLE_GRANTS } from '../src/db-roles.js';
 import { loadEnv, ROOT } from '../src/env.js';
+import { PERMISSIONS_POLICY, storefrontPolicy } from '../src/headers.js';
 import { pendingMigrations } from '../src/migrate.js';
 import {
-  PASSWORD, TEST_URL, asAdmin, caller, catalog, cookieFrom, customer, editBody, jerseys, jpeg, line, multipart, newProduct, ok, onSale, setUp, signIn, uploadPhoto,
+  PASSWORD, TEST_URL, asAdmin, caller, catalog, cookieFrom, customer, data, editBody, jerseys, jpeg, line, multipart, newProduct, ok, onSale, setUp, signIn, uploadPhoto,
 } from './helpers.js';
 
 const STAFF_PASSWORD = 'staff-tulip-lantern';
@@ -270,6 +273,17 @@ describe('passwords and sessions (weak hashing, token expiry)', () => {
     }
   });
 
+  test('passwords built from the shop’s name, “password” or number runs are refused (guessing the sign-in)', async () => {
+    for (const password of ['password1234', 'Jersey Orbit 2026!', '123456789012', 'qwertyuiop12', 'Admin@12345678', 'PassWord-welcome-1', 'password1234é']) {
+      assert.match(passwordProblem(password, 'boss') || '', /too easy to guess/, password);
+    }
+    // a real passphrase is fine, even one that mentions the shop, and in any alphabet
+    for (const password of ['jerseyorbit-purple-lighthouse', 'badminton-lantern-river', 'മഴയുള്ള ഒരു വൈകുന്നേരം']) {
+      assert.equal(passwordProblem(password, 'boss'), null, password);
+    }
+    await assert.rejects(upsertAdmin(db, 'newbie', 'password1234'), /too easy to guess/);
+  });
+
   const setSession = (cookie, column, interval) =>
     db.query(`UPDATE admin_sessions SET ${column} = now() + $2::interval WHERE token_hash = $1`, [sessionHash(cookie), interval]);
 
@@ -504,6 +518,88 @@ describe('browser protections (CSP, clickjacking)', () => {
       assert.doesNotMatch(html, /\son[a-z]+\s*=/i, `${name} has an inline handler`);
     }
     for (const name of adminFiles) assert.doesNotMatch(await fs.readFile(path.join(ROOT, name), 'utf8'), /\sstyle=|<style/i, name);
+  });
+});
+
+describe('what a visitor can try (change the id, upload a non-photo, edit the saved cart)', () => {
+  test('a hidden jersey cannot be discovered by trying size ids', async () => {
+    let draft = await ok(admin('POST', '/products', newProduct({ title: 'Unannounced Away Kit' })), 201);
+    const order = (variantId) => call('POST', '/api/orders', { body: customer({ items: [{ variantId, quantity: 1 }] }) });
+    const hidden = await order(draft.variants[0].id);
+    const missing = await order(424242);
+    assert.equal(hidden.statusCode, 409);
+    assert.doesNotMatch(hidden.body, /Unannounced/);
+    // the two answers differ only in the id that was asked about
+    assert.deepEqual(hidden.json().details, [{ variantId: draft.variants[0].id, reason: 'gone' }]);
+    assert.deepEqual(missing.json().details, [{ variantId: 424242, reason: 'gone' }]);
+  });
+
+  test('only the JPEG, PNG and WebP decoders will open an upload', async () => {
+    const photo = await uploadPhoto(admin, jerseys[6].id); // loads images.js, and a real photo still works
+    assert.ok(photo.images.length);
+    const posing = {
+      svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'),
+      gif: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+      tiff: await sharp(await jpeg(10, 10)).tiff().toBuffer(),
+    };
+    for (const [kind, file] of Object.entries(posing)) {
+      await assert.rejects(sharp(file).metadata(), kind);
+      const { headers, payload } = multipart(file, `${kind}.jpg`);
+      const res = await admin('POST', '/site-images', undefined, { headers, payload });
+      assert.equal(res.statusCode, 400, `${kind}: ${res.body}`);
+    }
+    for (const format of ['png', 'webp']) {
+      const { headers, payload } = multipart(await sharp(await jpeg()).toFormat(format).toBuffer());
+      await ok(admin('POST', '/site-images', undefined, { headers, payload }), 201);
+    }
+  });
+
+  /** the shop's own scripts, with `saved` as what the browser has stored for the cart */
+  async function shopScripts(saved) {
+    const window = { addEventListener() {}, JO_DATA: structuredClone(data) };
+    const stored = saved === undefined ? null : JSON.stringify(saved);
+    const context = vm.createContext({ window, localStorage: { getItem: (key) => (key === 'jo_cart_v1' ? stored : null), setItem() {} }, location: { href: 'http://localhost/' }, URL, setTimeout, clearTimeout });
+    for (const file of ['config.js', 'core.js']) vm.runInContext(await fs.readFile(path.join(ROOT, 'assets', 'js', file), 'utf8'), context);
+    return window.JO;
+  }
+
+  test('an edited saved cart cannot order -1 items, or put text in the page', async () => {
+    const [a, b] = [onSale(jerseys[0]), onSale(jerseys[1])];
+    for (const q of [-1, 0, 1.5, '3', '<img src=x>', null]) {
+      const JO = await shopScripts({ items: [{ v: a.id, q }, null, { v: b.id, q: 2 }], note: { evil: true } });
+      assert.deepEqual([JO.cart.count(), JO.cart.subtotal(), JO.cart.note], [2, b.p * 2, ''], JSON.stringify(q));
+    }
+    assert.equal((await shopScripts({ items: [{ v: a.id, q: 999 }] })).cart.count(), 10);
+    for (const saved of [null, 5, 'x', { items: 'x' }]) assert.equal((await shopScripts(saved)).cart.count(), 0);
+  });
+
+  test('a search link cannot break the page with a name every object has', async () => {
+    const JO = await shopScripts();
+    for (const word of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) assert.doesNotThrow(() => JO.search(word), word);
+    assert.ok(JO.search('barca').length > 0, 'the real search aliases still work');
+  });
+});
+
+describe('the live shop on static hosting (clickjacking, CSP headers, public bucket)', () => {
+  const vercel = async () => JSON.parse(await fs.readFile(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const parse = (policy) => Object.fromEntries(policy.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(' ')]));
+
+  test('it sends every page the same protections as the backend', async () => {
+    const rules = (await vercel()).headers;
+    assert.deepEqual(rules.map((r) => r.source), ['/(.*)']);
+    const sent = Object.fromEntries(rules[0].headers.map((h) => [h.key.toLowerCase(), h.value]));
+    const backend = await call('GET', '/');
+    for (const name of ['x-frame-options', 'x-content-type-options', 'referrer-policy']) assert.equal(sent[name].toLowerCase(), backend.headers[name].toLowerCase(), name);
+    assert.equal(sent['permissions-policy'], PERMISSIONS_POLICY);
+    assert.equal(sent['cross-origin-opener-policy'], 'same-origin-allow-popups'); // checkout opens WhatsApp in a new tab
+    const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    const wanted = Object.fromEntries(Object.entries(storefrontPolicy(true)).map(([name, values]) => [kebab(name), values.join(' ')]));
+    assert.deepEqual(parse(sent['content-security-policy']), wanted, 'change vercel.json and server/src/headers.js together');
+  });
+
+  test('it publishes only the pages and assets: no backend, notes or tools', async () => {
+    const rules = (await fs.readFile(path.join(ROOT, '.vercelignore'), 'utf8')).split(/\r?\n/).filter((l) => l && !l.startsWith('#'));
+    assert.deepEqual(rules, ['/*', '!/assets', '!/*.html', '!/vercel.json']);
   });
 });
 

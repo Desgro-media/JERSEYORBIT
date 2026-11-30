@@ -140,11 +140,12 @@ The backend serves the shop and the API together, so it needs a host that runs N
 
 Run one copy of the app. Rate limits are counted in its memory, and uploads are on its disk.
 
-Never upload the `server/` folder to a static file host, and never commit `.env`.
+Never upload the `server/` folder to a static file host, and never commit `.env`. On Vercel, [`.vercelignore`](.vercelignore) publishes only the pages and `assets/`. A new public file at the top level, such as `robots.txt`, needs a line there.
 
 ## Before launch
 
 - Replace the placeholder size chart in `config.js` with real garment measurements.
 - Write a privacy policy and terms of service. The site only has shipping and refund policies. This matters more now that the backend **stores customers' names, phone numbers and addresses**, and the activity log stores admins' IP addresses. Decide how long you keep them. An owner can erase the customer's details from a delivered or cancelled order. Nothing is erased automatically.
-- Use a long, unique admin password.
-- A plain static host such as GitHub Pages cannot send security headers. The pages carry a backup policy in a `<meta>` tag, but protection against other sites framing the shop needs the backend, or a host that can set headers.
+- Use a long, unique admin password, such as a few unrelated words. Ones built from the shop's name, “password” or number runs are refused.
+- Turn on two-step sign-in for GitHub, Vercel, the shop's email and WhatsApp. Whoever gets into one of these can change the shop or take its orders.
+- On Vercel, [`vercel.json`](vercel.json) sends the security headers. Change it together with `server/src/headers.js` (a test compares them). A host that cannot send headers, such as GitHub Pages, leaves only the `<meta>` policy in the pages, which does not stop other sites framing the shop.

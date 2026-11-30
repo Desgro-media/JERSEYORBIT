@@ -1,0 +1,9 @@
+# The live shop on Vercel is static files, and Vercel publishes everything it is given.
+# So only what is listed here goes up. Everything else stays off the website: the backend,
+# the design notes, the tools, and any folder added later.
+# A new public file at the top level (robots.txt, say) needs its own "!/name" line.
+# If the backend is ever run on Vercel, it needs /server listed here too.
+/*
+!/assets
+!/*.html
+!/vercel.json

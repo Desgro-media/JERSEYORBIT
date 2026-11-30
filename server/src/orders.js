@@ -124,7 +124,9 @@ export async function placeOrder(db, shop, input) {
       const lines = [];
       for (const [id, quantity] of wanted) {
         const v = found.get(id);
-        if (!v || !v.is_published) problems.push({ variantId: id, title: v?.title, size: v?.size, reason: 'gone' });
+        // a hidden product gets the same bare answer as one that never existed: size ids run in order,
+        // so naming it would let anyone list the jerseys that are not on the website yet
+        if (!v || !v.is_published) problems.push({ variantId: id, reason: 'gone' });
         else if (!v.is_available || v.stock_qty === 0) problems.push({ variantId: id, title: v.title, size: v.size, reason: 'sold_out' });
         else if (v.stock_qty !== null && v.stock_qty < quantity) problems.push({ variantId: id, title: v.title, size: v.size, reason: 'not_enough', left: v.stock_qty });
         else lines.push({ v, quantity });
