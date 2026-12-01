@@ -18,6 +18,7 @@
     "db:app-role": "node --env-file-if-exists=.env src/create-app-role.js",
     "admin:create": "node --env-file-if-exists=.env src/create-admin.js",
     "admin:remove": "node --env-file-if-exists=.env src/create-admin.js --remove",
+    "email:test": "node --env-file-if-exists=.env src/test-email.js",
     "security:audit": "npm audit --audit-level=high && npm audit signatures",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/*.test.js"
   },

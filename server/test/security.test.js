@@ -673,6 +673,7 @@ describe('the code base (secrets, command injection, packages, SRI)', () => {
       /AKIA[0-9A-Z]{16}/,
       /\b(sk|rk)_live_[0-9a-zA-Z]{20,}/,
       /\brzp_live_[0-9a-zA-Z]{12,}/,
+      /\bx(keysib|smtpsib)-[0-9a-zA-Z]{32,}/, // Brevo
       /\bgh[pousr]_[0-9A-Za-z]{36}/,
       /AIza[0-9A-Za-z_-]{35}/,
       /-----BEGIN [A-Z ]*PRIVATE KEY-----/,

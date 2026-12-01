@@ -7,11 +7,13 @@ import rateLimit from '@fastify/rate-limit';
 import { createCatalog } from './catalog.js';
 import { AppError } from './errors.js';
 import { PERMISSIONS_POLICY, storefrontPolicy } from './headers.js';
+import { createOrderMail } from './order-mail.js';
 import { createGateway } from './razorpay.js';
 import adminRoutes from './routes/admin.js';
 import paymentRoutes from './routes/payments.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
+import { shopConfig } from './storefront-data.js';
 
 const UNREADABLE = { error: 'BAD_REQUEST', message: 'The request could not be read.' };
 
@@ -78,10 +80,16 @@ export async function buildApp({ db, env, logger = true }) {
     request.log.warn({ proxyAddress: request.socket.remoteAddress }, 'untrusted proxy: if this address is your proxy, add it to TRUST_PROXY');
   });
 
+  // emails to the owner about orders, when the Brevo key is set
+  const orderMail = createOrderMail({ db, settings: env.brevo, shopEmail: shopConfig().contact.email, log: app.log });
+  app.decorate('orderMail', orderMail);
+  app.addHook('onClose', () => orderMail.idle());
+
   // online payments, when the Razorpay keys are set
   const gateway = env.razorpay ? createGateway(env.razorpay) : null;
+  if (gateway) gateway.onPaid = orderMail.paid;
   const catalog = createCatalog(db, app.log, { payOnline: !!gateway });
-  await app.register(publicRoutes, { db, catalog });
+  await app.register(publicRoutes, { db, catalog, orderMail });
   if (gateway) await app.register(paymentRoutes, { db, gateway });
   await app.register(adminRoutes, { prefix: '/api/admin', db, env, catalog, gateway });
   await app.register(siteRoutes, { env, catalog, gateway });

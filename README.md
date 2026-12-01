@@ -76,7 +76,7 @@ Then open <http://localhost:8123/index.html>. Without the backend the catalog co
 ## How ordering works
 
 1. The customer adds jerseys to the cart and enters delivery details on `checkout.html`.
-2. The backend works out the total, saves the order and gives it a number such as `JO-1001`.
+2. The backend works out the total, saves the order, gives it a number such as `JO-1001` and [emails the owner](#order-emails-brevo).
 3. The customer **pays online** (when Razorpay is set up) or sends the order on **WhatsApp**.
 4. An online payment marks the order **Paid** by itself. For any other payment, check it and mark the order **Paid** yourself. Then press **Confirm order**.
 5. Move it on to **Packed**, **Shipped** (add the courier and tracking ID) and **Delivered**. Each order has a **WhatsApp customer** button with an update already written.
@@ -130,6 +130,32 @@ Send **refunds** from the Razorpay dashboard. With the webhook set up, the order
 
 A paid order still waits for **Confirm order**, and stock is taken then. If two people pay for the last jersey, one of them needs a refund.
 
+## Order emails (Brevo)
+
+The backend emails the owner through [Brevo](https://www.brevo.com):
+
+- **New order**, as soon as it is saved. It says the payment has not been received yet.
+- **Paid online**, once Razorpay confirms the money. For a cancelled order it says a refund is needed.
+
+They go from and to the shop's email in `config.js` (`jerseyorbit@gmail.com`). `ORDER_EMAIL_FROM` and `ORDER_EMAIL_TO` change that.
+
+### Set it up
+
+1. In Brevo, add the sender address under **Senders** and verify it.
+2. In the **API keys** tab, press **Generate a new API key** and copy it. It is shown once. An SMTP key will not work.
+3. Put it after `BREVO_API_KEY=` in `server/.env` (or your host's settings).
+4. Run `npm run email:test` in `server/`, then restart.
+5. If the error mentions an IP address, authorize it in Brevo: your name > **Security** > **Authorized IPs**. A live server needs its own address there too.
+
+**Check the Spam folder.** Brevo cannot authenticate a free address such as Gmail, so it may send from an address of its own, and Gmail may treat that as spam. Mark the first one **Not spam** and add a filter for it. An address on your own domain, authenticated in Brevo and set as `ORDER_EMAIL_FROM`, is the lasting fix.
+
+### Good to know
+
+- An email never delays or cancels an order. A failed one is retried, then listed in **Activity > Orders**. The admin panel is the full record.
+- **No email** is sent for delivery outside India, or for orders sent only on WhatsApp because there is no backend (including the current Vercel site).
+- Each email holds the customer's name, phone and address, so Brevo and the inbox keep a copy. **Erasing** an order in the admin panel does not delete the emails. Say so in the privacy policy.
+- Every saved order sends one email, fake ones too, and they count towards your Brevo plan's sending limit.
+
 ## Stock
 
 - A size with an **empty** stock box is not counted. Switch **On sale** off when it sells out. All imported products start this way.
@@ -179,7 +205,7 @@ The backend serves the shop and the API together, so it needs a host that runs N
 5. Give the app a **persistent disk** and point `UPLOAD_DIR` at it. Otherwise uploaded photos disappear on the next deploy. Back up that folder too.
 6. Use HTTPS. In production the admin cannot stay signed in without it.
 7. With `DATABASE_URL` set to the live database, run `npm run db:setup` and `npm run admin:create` once. New database changes are applied automatically when the server starts.
-8. For online payment, set the three `RAZORPAY_` values and follow [Online payments](#online-payments-razorpay).
+8. For online payment, set the three `RAZORPAY_` values and follow [Online payments](#online-payments-razorpay). For order emails, set `BREVO_API_KEY` and follow [Order emails](#order-emails-brevo).
 9. Recommended: run `npm run db:app-role`. Put the connection it prints in `DATABASE_URL`, and the one you used before in `DATABASE_OWNER_URL`. The website then cannot create admins, change roles, delete orders or edit the activity log. After this, apply new database changes with `npm run db:migrate`. For the strongest separation, keep `DATABASE_OWNER_URL` only where you run those commands, not in the running website's settings.
 
 Run one copy of the app. Rate limits are counted in its memory, and uploads are on its disk.

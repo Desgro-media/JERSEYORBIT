@@ -47,6 +47,22 @@ function readRazorpay(env) {
   return { keyId, keySecret, webhookSecret };
 }
 
+/* Order emails are on only when the Brevo API key is set. The sender and recipient default to the shop's
+   email address in config.js. */
+function readBrevo(env) {
+  const apiKey = (env.BREVO_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (apiKey.startsWith('xsmtpsib-')) {
+    throw new Error('BREVO_API_KEY holds an SMTP key. Create an API key instead, in the API keys tab in Brevo.');
+  }
+  const address = (name) => {
+    const value = (env[name] || '').trim();
+    if (value && !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]{2,}$/.test(value)) throw new Error(`${name} must be a single email address.`);
+    return value;
+  };
+  return { apiKey, from: address('ORDER_EMAIL_FROM'), to: address('ORDER_EMAIL_TO') };
+}
+
 export function loadEnv(env = process.env) {
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Copy server/.env.example to server/.env.');
   // Live mode unless clearly told otherwise: a live server that forgets NODE_ENV must still be safe.
@@ -66,5 +82,6 @@ export function loadEnv(env = process.env) {
     trustProxy: readTrustProxy(env.TRUST_PROXY),
     uploadDir: readUploadDir(env.UPLOAD_DIR),
     razorpay: readRazorpay(env),
+    brevo: readBrevo(env),
   };
 }

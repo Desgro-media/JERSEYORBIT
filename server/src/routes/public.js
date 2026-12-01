@@ -54,7 +54,13 @@ const trackBody = {
 
 const limit = (max, timeWindow) => ({ rateLimit: { max, timeWindow } });
 
-export default async function publicRoutes(app, { db, catalog }) {
+export default async function publicRoutes(app, { db, catalog, orderMail }) {
+  /** a new order, saved just now: say so in the log and email the owner. The customer doesn't wait. */
+  const announce = (request, order, kind) => {
+    request.log.info({ order: order.orderNumber }, `${kind} placed`);
+    orderMail.placed(order.orderNumber);
+  };
+
   app.get('/api/health', async (request, reply) => {
     try {
       await db.query('SELECT 1');
@@ -69,7 +75,7 @@ export default async function publicRoutes(app, { db, catalog }) {
   // customer can still order: the checkout page then sends the order on WhatsApp without saving it.
   app.post('/api/orders', { schema: { body: orderBody }, config: limit(20, '10 minutes') }, async (request, reply) => {
     const { order, repeated } = await placeOrder(db, shopConfig(), request.body);
-    if (!repeated) request.log.info({ order: order.orderNumber }, 'order placed');
+    if (!repeated) announce(request, order, 'order');
     return reply.code(repeated ? 200 : 201).send(order);
   });
 
@@ -78,7 +84,7 @@ export default async function publicRoutes(app, { db, catalog }) {
 
   app.post('/api/wildcard/orders', { schema: { body: wildcardBody }, config: limit(10, '10 minutes') }, async (request, reply) => {
     const { order, repeated } = await placeWildcard(db, shopConfig(), request.body);
-    if (!repeated) request.log.info({ order: order.orderNumber }, 'wildcard order placed');
+    if (!repeated) announce(request, order, 'wildcard order');
     return reply.code(repeated ? 200 : 201).send(order);
   });
 
