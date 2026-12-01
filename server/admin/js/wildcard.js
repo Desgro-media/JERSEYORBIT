@@ -66,7 +66,7 @@ function page(w, canEdit) {
       <li>The server picks the jersey at random in the customer’s size, and skips jerseys already picked today while others are left.</li>
       <li>The customer never sees which jersey it is: not at checkout, in the WhatsApp message or on Order Tracking.</li>
       <li>One per phone number per day.</li>
-      <li>The website takes no payment, so someone could take places with made-up numbers. Cancel a fake order and its place is free again.</li>
+      <li>A place is held as soon as the order is placed, paid or not, so someone could take places with made-up numbers. Cancel a fake order and its place is free again.</li>
     </ul>
   </section>`;
 }

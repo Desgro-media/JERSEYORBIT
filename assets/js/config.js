@@ -10,6 +10,9 @@ window.JO_CONFIG = {
     email: 'jerseyorbit@gmail.com',
     whatsapp: '918943478770',
     whatsappDisplay: '+91 89434 78770',
+    // Delivery outside India is arranged and paid for on this WhatsApp number, never through the website.
+    internationalWhatsapp: '918943478770',
+    internationalWhatsappDisplay: '+91 89434 78770',
     instagram: 'https://www.instagram.com/jersey.orbit__',
     instagramHandle: '@jersey.orbit__',
     facebook: 'https://www.facebook.com/share/16xvWqtHVi/?mibextid=wwXIfr',
@@ -76,12 +79,14 @@ window.JO_CONFIG = {
     { key: 'all', title: 'All Collection', blurb: 'Everything in the orbit' },
   ],
 
-  // Home hero slides — product imagery is picked automatically from the collection.
-  hero: [
-    { key: '2026-27', eyebrow: 'New season', title: 'The 2026/27 kits are here', text: 'Fresh home, away & third shirts from the clubs you love.', cta: 'Shop 2026/27' },
-    { key: 'retro', eyebrow: 'Retro & classic', title: 'Wear the legends', text: 'Vintage shirts from the golden eras — stitched with the details fans notice.', cta: 'Explore Retro' },
-    { key: 'world-cup-collections', eyebrow: 'World Cup 2026', title: 'Your nation. Your colours.', text: 'Gear up for the biggest stage in football.', cta: 'Shop World Cup' },
-  ],
+  // The picture at the top of the home page. It is always shown whole, so its words stay readable.
+  // The admin panel (Storefront) can replace it. `alt` is read out to people who can't see it, so include
+  // the words in the picture. `collection` is what tapping it opens ('all' for every jersey).
+  hero: {
+    image: { s: 'assets/img/hero/banner-768.webp', l: 'assets/img/hero/banner-1536.webp', w: 1536, h: 1024 },
+    alt: 'Jersey Orbit. Wear the passion. Jerseys beyond limits. Premium. Authentic. Yours. Two fans smile in Barcelona and Real Madrid jerseys.',
+    collection: 'all',
+  },
 
   searchSuggestions: ['Real Madrid', 'Barcelona', 'Argentina', 'Brazil', 'Retro', 'Embroidery', '2026/27', 'Messi'],
 
@@ -152,9 +157,15 @@ window.JO_CONFIG = {
 
   // Answers are taken from the store's Shipping & Refund policies.
   faq: [
-    { q: 'How do I order and pay?', a: 'Add jerseys to your cart, enter your delivery details at checkout and send the order to us on <strong>WhatsApp</strong>. No payment is taken on this website.' },
+    // `aOnline` replaces `a` when the shop's server takes online payment
+    {
+      q: 'How do I order and pay?',
+      a: 'Add jerseys to your cart, enter your delivery details at checkout and send the order to us on <strong>WhatsApp</strong>. No payment is taken on this website.',
+      aOnline: 'Add jerseys to your cart and enter your delivery details at checkout. Then <strong>pay online</strong> through Razorpay, or send the order to us on <strong>WhatsApp</strong>.',
+    },
     { q: 'How long does delivery take?', a: 'Kerala orders are typically delivered within <strong>2–5 business days</strong>. The rest of India takes <strong>5–9 business days</strong>. Orders are processed and dispatched within 24 hours (excluding Sundays and public holidays).' },
     { q: 'How much is shipping?', a: 'A flat rate of <strong>₹49 all over India</strong>, added at checkout. Shipping is <strong>free when you buy 3 or more jerseys</strong> (socks do not count towards the three).' },
+    { q: 'Do you ship outside India?', a: 'Yes. At checkout choose <strong>Outside India</strong> and send us the order on <strong>WhatsApp</strong> (+91 89434 78770). We confirm the shipping cost there and take payment there, not on this website.' },
     { q: 'How do I track my order?', a: 'Check your status on the <a href="track.html">Order Tracking</a> page with your order number and phone number. Once your jersey ships we also send you a tracking ID on <strong>WhatsApp or email</strong>.' },
     { q: 'Can I return or exchange a jersey?', a: 'We do not accept returns or exchanges for size issues, change of mind, or dislike of the product. Returns or exchanges are only possible if the jersey arrives <strong>damaged / defective</strong> or if we sent the <strong>wrong product</strong>. See the full <a href="policies.html?p=refund">Return &amp; Refund Policy</a>.' },
     { q: 'What do I need to claim a damaged or wrong item?', a: 'A continuous, <strong>unedited unboxing video</strong> showing the package being opened for the first time, with the label and the defect or error clearly visible. Claims must be reported within <strong>48 hours of delivery</strong> on WhatsApp or email, with your order details and the video.' },

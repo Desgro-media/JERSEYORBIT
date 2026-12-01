@@ -84,7 +84,7 @@
     product: (p) => 'product.html?p=' + encodeURIComponent(p.h),
     shop: (key) => (key && key !== 'all' ? 'shop.html?c=' + encodeURIComponent(key) : 'shop.html'),
   };
-  JO.wa = (text) => `https://wa.me/${CFG.contact.whatsapp}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+  JO.wa = (text, number = CFG.contact.whatsapp) => `https://wa.me/${number}${text ? '?text=' + encodeURIComponent(text) : ''}`;
   JO.absUrl = (rel) => new URL(rel, location.href).href;
 
   /* sizes as shoppers think of them: some jerseys are labelled XXL, others 2XL (same as server/src/sizes.js) */
@@ -163,21 +163,6 @@
     return catImgCache[key] || (products[0] && products[0].i[0]) || null;
   };
   JO.catProducts = (key, n) => JO.col(key).filter((p) => p.a).slice(0, n);
-
-  /* The two photos on a home page slide: the ones chosen in the admin panel, and automatic picks
-     (portrait jerseys on sale from the slide's collection) in any empty place. Returns two places;
-     one stays empty (null) if there is nothing to show. The admin preview runs this same code. */
-  JO.heroPhotos = (slide) => {
-    const chosen = slide.photos || [];
-    const used = new Set(chosen.filter(Boolean).map((c) => c.p));
-    const auto = JO.catProducts(slide.key, 12).filter((p) => p.i[0].w / p.i[0].h < 0.8 && !used.has(p.h));
-    return [0, 1].map((place) => {
-      const c = chosen[place];
-      if (c) return { img: c, href: c.p ? JO.url.product({ h: c.p }) : JO.url.shop(slide.key), alt: c.t || slide.title };
-      const p = auto.shift();
-      return p ? { img: p.i[0], href: JO.url.product(p), alt: p.t } : null;
-    });
-  };
 
   const STOP = new Set('kit jersey home away third season edition embroidery premium retro fan with the of and fc ac special imported collar five sleeve long full 2026 2025 2024'.split(' '));
   JO.similar = (p, n = 10) => {

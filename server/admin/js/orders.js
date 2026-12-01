@@ -84,7 +84,28 @@ function itemRow(o, i) {
   return `<tr><td>${name}${i.stockTaken ? '<br><span class="small muted">Taken from stock</span>' : ''}${gone}</td><td>${esc(i.size)}</td><td class="num">${esc(i.quantity)}</td><td class="num">${money(i.lineTotal)}</td></tr>`;
 }
 
-function orderHtml(o) {
+const METHODS = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+
+/* Whether Razorpay itself has confirmed the money. A screenshot or a message from a customer proves nothing. */
+function paymentCard(o, paymentsOn) {
+  const p = o.online;
+  const alerts = p.alerts.map((a) => `<p class="small error-text">${esc(a)}</p>`).join('');
+  let body = '';
+  if (p.id) {
+    body = `<p><b>Paid online. Razorpay confirmed it.</b></p>
+      <dl><dt>Payment ID</dt><dd>${esc(p.id)}</dd><dt>Paid with</dt><dd>${esc(METHODS[p.method] || p.method || '—')}</dd><dt>Confirmed</dt><dd>${esc(when(p.paidAt))}</dd>${p.refunded ? `<dt>Refunded</dt><dd>${money(p.refunded)}</dd>` : ''}</dl>
+      <p class="small muted">Send refunds from the Razorpay dashboard.</p>`;
+  } else if (p.started) {
+    body = '<p>The customer opened online payment, but no money is confirmed here yet.</p>';
+  } else if (paymentsOn && o.paymentStatus === 'paid') {
+    body = '<p>Marked paid by hand. Razorpay has not confirmed this payment.</p>';
+  }
+  if (!body && !alerts) return '';
+  const check = paymentsOn && p.started ? '<div class="row"><button type="button" class="btn btn--outline btn--sm" data-check-payment>Check with Razorpay</button></div>' : '';
+  return `<section class="card"><h2>Payment</h2>${body}${alerts}${check}</section>`;
+}
+
+function orderHtml(o, paymentsOn) {
   return `<p><a href="#/orders">← All orders</a></p>
     <div class="head"><div><h1>${esc(o.orderNumber)}</h1><span class="muted">Placed ${esc(when(o.createdAt))}</span></div><div class="row">${o.wildcard ? tag('wildcard', 'Wildcard') : ''}${tag(o.status)}${tag(o.paymentStatus)}</div></div>
     <div class="cols">
@@ -109,13 +130,20 @@ function orderHtml(o) {
             <label class="field">Tracking ID (the customer sees this once shipped)<input name="trackingId" maxlength="80" value="${esc(o.trackingId)}"></label>
             <label class="field">Private note (only admins see this)<textarea name="adminNote" maxlength="1000">${esc(o.adminNote)}</textarea></label>
             <div class="row"><button class="btn btn--outline" type="submit">Save details</button></div>
-            ${o.status === 'pending' ? '<p class="note">Confirm after the customer’s WhatsApp message and payment arrive. Check the amount here, not in the message, because customers can edit the message. Confirming takes counted stock.</p>' : ''}
+            ${
+              o.status !== 'pending'
+                ? ''
+                : o.online.id && o.paymentStatus === 'paid'
+                  ? '<p class="note">Paid online. Pack it and confirm. Confirming takes counted stock.</p>'
+                  : '<p class="note">Confirm after the customer’s WhatsApp message and payment arrive. Check the amount here, not in the message, because customers can edit the message. Confirming takes counted stock.</p>'
+            }
             ${o.nextStatuses.length ? `<div class="row">${o.nextStatuses.map((s) => `<button class="btn${s === 'cancelled' ? ' btn--danger' : ''}" type="button" data-to="${s}">${ACTIONS[s]}</button>`).join('')}</div>` : ''}
           </form>
         </section>`
         }
       </div>
       <div>
+        ${paymentCard(o, paymentsOn)}
         ${customerCard(o)}
         <section class="card"><h2>History</h2><ul class="history">${o.history.map((h) => `<li><span>${tag(h.status)} ${h.by ? `<span class="small muted">by ${esc(h.by)}</span>` : ''}</span><span class="small muted">${esc(when(h.at))}</span></li>`).join('')}</ul></section>
       </div>
@@ -124,8 +152,16 @@ function orderHtml(o) {
 
 export async function orderDetail(draw, params, id) {
   let o = await api('GET', '/orders/' + id);
+  const paymentsOn = !!o.paymentsOn;
   const paint = () => {
-    if (!draw(o.orderNumber, orderHtml(o))) return;
+    if (!draw(o.orderNumber, orderHtml(o, paymentsOn))) return;
+    $('[data-check-payment]', view)?.addEventListener('click', (e) => {
+      busy(e.currentTarget, async () => {
+        o = await api('POST', `/orders/${id}/payment-check`);
+        paint();
+        toast(o.online.id ? 'Razorpay confirms this order was paid.' : o.attempts ? 'Razorpay shows no completed payment for this order.' : 'Nobody has tried to pay for this order yet.');
+      });
+    });
     $('[data-repick]', view)?.addEventListener('click', (e) => {
       if (!confirm(`Pick a different random jersey for ${o.orderNumber}? The current one is “${o.items[0].title}”.`)) return;
       busy(e.currentTarget, async () => {

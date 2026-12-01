@@ -4,18 +4,22 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import { ADMIN_DIR, ROOT } from '../env.js';
-import { adminPolicy } from '../headers.js';
+import { adminPolicy, checkoutPolicy, policyText, CHECKOUT_PERMISSIONS_POLICY } from '../headers.js';
 
 const PAGES = ['index', 'shop', 'product', 'cart', 'checkout', 'about', 'contact', 'faq', 'track', 'reviews', 'policies', '404'];
 // the only files the upload folder gives out: the names images.js creates
-const PHOTO_NAME = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(480|1200)\.webp$/;
+const PHOTO_NAME = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(480|768|1200|1920)\.webp$/;
 
-export default async function siteRoutes(app, { env, catalog }) {
+export default async function siteRoutes(app, { env, catalog, gateway }) {
   await fs.mkdir(env.uploadDir, { recursive: true });
 
   const adminCsp = adminPolicy(env.production);
+  const checkoutCsp = policyText(checkoutPolicy(env.production));
   app.addHook('onRequest', async (request, reply) => {
     if (request.routeOptions.url?.startsWith('/admin')) reply.header('content-security-policy', adminCsp);
+    if (gateway && request.routeOptions.url === '/checkout.html') {
+      reply.header('content-security-policy', checkoutCsp).header('permissions-policy', CHECKOUT_PERMISSIONS_POLICY);
+    }
   });
 
   const ASSETS = path.join(ROOT, 'assets');

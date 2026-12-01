@@ -25,7 +25,7 @@ const SQL = `
    WHERE p.is_published
    ORDER BY p.sort_order, p.id`;
 
-/** `extras: false` leaves out what the admin chose (slideshow, thumbnails, wildcard) */
+/** `extras: false` leaves out what the admin chose (banner, thumbnails, wildcard) */
 export async function buildCatalog(db, { now = Date.now(), extras = true } = {}) {
   const { rows } = await db.query(SQL);
   const collections = { all: 0 };
@@ -61,14 +61,15 @@ export async function buildCatalog(db, { now = Date.now(), extras = true } = {})
   return { ...catalog, ...(await storefrontFeed(db)), wildcard: publicSettings(await readWildcard(db)) };
 }
 
-export function createCatalog(db, log) {
+/** `payOnline` tells the shop to offer online payment. Without it (static hosting, no keys) it doesn't. */
+export function createCatalog(db, log, { payOnline = false } = {}) {
   let cache = null;
   let building = null;
   let revision = 0;
 
   async function rebuild() {
     const builtFor = revision;
-    const data = await buildCatalog(db);
+    const data = { ...(await buildCatalog(db)), ...(payOnline && { payOnline }) };
     const body = `/* Generated from the Jersey Orbit database */\nwindow.JO_DATA=${JSON.stringify(data)};\n`;
     cache = { body, etag: `W/"${crypto.createHash('sha1').update(body).digest('base64url')}"`, at: Date.now(), revision: builtFor };
     return cache;

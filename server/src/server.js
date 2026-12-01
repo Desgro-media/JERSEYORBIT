@@ -21,6 +21,16 @@ const app = await buildApp({ db, env });
 
 if (!env.production) app.log.warn('DEVELOPMENT MODE: for your own computer only. A live shop must run with NODE_ENV=production.');
 
+if (!env.razorpay) app.log.info('Online payments: off (no Razorpay keys). Orders go out on WhatsApp only.');
+else {
+  const live = env.razorpay.keyId.startsWith('rzp_live_');
+  app.log.info(`Online payments: on, ${live ? 'LIVE keys (real money)' : 'test keys'}.`);
+  if (live && !env.production) app.log.warn('LIVE Razorpay keys in development mode: a payment made on this computer takes real money.');
+  if (!env.razorpay.webhookSecret) {
+    app.log.warn('No RAZORPAY_WEBHOOK_SECRET: if a customer closes the page right after paying, the order stays unpaid until you press "Check with Razorpay" on it.');
+  }
+}
+
 const { products, admins } = (
   await db.query('SELECT (SELECT count(*) FROM products) AS products, (SELECT count(*) FROM admins) AS admins')
 ).rows[0];

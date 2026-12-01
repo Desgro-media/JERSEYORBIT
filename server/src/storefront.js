@@ -1,30 +1,29 @@
-/* The home page slideshow and the catalog thumbnails. A photo place holds either nothing
-   ("automatic", as the website picks it) or a reference: { kind: 'upload' | 'product', id }.
-   References are looked up each time the catalog is built, so a deleted photo, or a hidden
-   product, falls back to automatic by itself. */
+/* The home page banner and the catalog thumbnails. The banner is a list of pictures: with the
+   slideshow off the shop shows only the first, and the others are kept for later. A picture place
+   holds either nothing (the website's own banner, or an "automatic" thumbnail) or a reference:
+   { kind: 'upload' | 'product', id }. The banner takes uploads only. References are looked up each
+   time the catalog is built, so a deleted photo, or a hidden product, falls back by itself. */
 import { record } from './audit.js';
 import { invalid, notFound } from './errors.js';
 import { deleteSetting, readSetting, writeSetting } from './settings.js';
 import { shopConfig, storefrontCode } from './storefront-data.js';
 
 const LOCK = 727204; // one storefront change at a time, so unused uploads are worked out correctly
-export const MAX_SLIDES = 6;
+export const MAX_PICTURES = 6;
 const PHOTO_PAGE = 24;
 
 const keyOf = (ref) => `${ref.kind}:${ref.id}`;
 const tidy = (text) => String(text || '').replace(/\s+/g, ' ').trim();
 
-/** the slides written in config.js, used until the admin saves their own */
-export const defaultSlides = () =>
-  (shopConfig().hero || []).map((h) => ({
-    collection: h.key,
-    eyebrow: h.eyebrow || '',
-    title: h.title,
-    text: h.text || '',
-    cta: h.cta || 'Shop now',
-    visible: true,
-    photos: [null, null],
-  }));
+/* The saved banner is { slideshow, pictures: [{ image: a reference or null, alt, collection }] }.
+   The slideshow of product photos that came before it saved `slides`, and counts as nothing saved. */
+const savedBanner = (value) => (Array.isArray(value?.pictures) ? value : null);
+
+/** the banner in config.js, as the admin screen shows it before anything is saved */
+const websiteBanner = () => {
+  const { alt, collection } = shopConfig().hero;
+  return { slideshow: false, pictures: [{ image: null, alt, collection }] };
+};
 
 /** what each reference points at: the photo, or why it cannot be shown */
 export async function resolvePhotos(q, refs) {
@@ -43,14 +42,15 @@ export async function resolvePhotos(q, refs) {
   return found;
 }
 
-const savedRefs = (hero, thumbnails) => [...(hero?.slides || []).flatMap((s) => s.photos), ...Object.values(thumbnails?.images || {})].filter(Boolean);
+// every banner picture counts as used, shown or not, so switching the slideshow off deletes nothing
+const savedRefs = (banner, thumbnails) => [...(banner?.pictures || []).map((p) => p.image), ...Object.values(thumbnails?.images || {})].filter(Boolean);
 
 /* ---------- what the shop receives ---------- */
 
 export async function storefrontFeed(db) {
-  const hero = (await readSetting(db, 'hero')).value;
+  const banner = savedBanner((await readSetting(db, 'hero')).value);
   const thumbnails = (await readSetting(db, 'thumbnails')).value;
-  const found = await resolvePhotos(db, savedRefs(hero, thumbnails));
+  const found = await resolvePhotos(db, savedRefs(banner, thumbnails));
   const shown = (ref) => {
     const photo = ref && found.get(keyOf(ref));
     return photo && !photo.problem ? photo : null;
@@ -62,11 +62,12 @@ export async function storefrontFeed(db) {
         .filter(([, photo]) => photo)
     ),
   };
-  // without saved slides, the shop uses the ones in config.js
-  if (hero) {
-    feed.hero = hero.slides
-      .filter((s) => s.visible)
-      .map((s) => ({ key: s.collection, eyebrow: s.eyebrow, title: s.title, text: s.text, cta: s.cta, photos: s.photos.map(shown) }));
+  // the shop gets only what it shows. Without a saved banner, or if its pictures have gone, it uses config.js's
+  if (banner) {
+    const pictures = (banner.slideshow ? banner.pictures : banner.pictures.slice(0, 1))
+      .map((p) => ({ image: p.image ? shown(p.image) : shopConfig().hero.image, alt: p.alt, collection: p.collection }))
+      .filter((p) => p.image);
+    if (pictures.length) feed.hero = { pictures };
   }
   return feed;
 }
@@ -74,7 +75,7 @@ export async function storefrontFeed(db) {
 /* ---------- what the admin screen shows ---------- */
 
 /* Every category, built-in and the admin's own. `inShop` says whether the shop knows it: the
-   built-in ones, and own collections switched on for the menu. A slide button pointing anywhere
+   built-in ones, and own collections switched on for the menu. A banner pointing anywhere
    else would silently open "All products". */
 async function allCategories(db) {
   const fixed = shopConfig().categories;
@@ -87,8 +88,9 @@ async function allCategories(db) {
 export async function storefrontState(db, catalog) {
   const hero = await readSetting(db, 'hero');
   const thumbnails = await readSetting(db, 'thumbnails');
-  const slides = hero.value?.slides || defaultSlides();
-  const found = await resolvePhotos(db, savedRefs({ slides }, thumbnails.value));
+  const saved = savedBanner(hero.value);
+  const banner = saved || websiteBanner();
+  const found = await resolvePhotos(db, savedRefs(banner, thumbnails.value));
   const categories = await allCategories(db);
   const targets = new Set(categories.filter((c) => c.inShop).map((c) => c.key));
   // the website's own code picks the automatic photos, so the preview matches the shop
@@ -106,30 +108,28 @@ export async function storefrontState(db, catalog) {
     problem: ref && !usable(ref) ? found.get(keyOf(ref)).problem : null,
     from: usable(ref)?.t || null,
   });
-  /** what an empty place `i` would show, given the photo chosen for the other one */
-  const automaticFor = (slide, i) => {
-    const photos = slide.photos.map((ref, n) => (n === i ? null : usable(ref)));
-    return small(site.heroPhotos({ key: slide.collection, title: slide.title, photos })[i]?.img);
+  /** one banner picture, ready to show on the admin screen */
+  const picture = ({ image, alt, collection }) => {
+    const upload = usable(image);
+    return {
+      image: upload ? image : null, // null: the website's own picture
+      preview: (upload || shopConfig().hero.image).l,
+      alt,
+      collection,
+      // the collection was deleted, or taken out of the shop menu, since the banner was saved
+      targetLost: !targets.has(collection),
+    };
   };
 
   return {
-    hero: {
-      version: hero.version,
-      custom: !!hero.value,
-      slides: slides.map((s) => ({
-        ...s,
-        photos: [0, 1].map((i) => place(s.photos[i], automaticFor(s, i))),
-        // the collection was deleted, or taken out of the shop menu, since the slide was saved
-        targetLost: !targets.has(s.collection),
-      })),
-    },
+    hero: { version: hero.version, custom: !!saved, slideshow: banner.slideshow, pictures: banner.pictures.map(picture) },
+    maxPictures: MAX_PICTURES,
     thumbnails: categories.map((c) => {
       const ref = thumbnails.value?.images?.[c.key] || null;
       const listed = site.cfg.categories.some((x) => x.key === c.key);
       return { key: c.key, title: c.title, ...place(ref, listed ? small(site.catImage(c.key)) : null) };
     }),
     categories,
-    maxSlides: MAX_SLIDES,
   };
 }
 
@@ -153,13 +153,13 @@ export async function addSiteImage(db, image) {
   const { rows } = await db.query('INSERT INTO site_images (width, height, url_small, url_large) VALUES ($1, $2, $3, $4) RETURNING id', [
     image.width, image.height, image.small, image.large,
   ]);
-  return { id: rows[0].id, small: image.small };
+  return { id: rows[0].id, small: image.small, large: image.large, width: image.width, height: image.height };
 }
 
 const usedUploads = async (c) => {
-  const hero = (await readSetting(c, 'hero')).value;
+  const banner = savedBanner((await readSetting(c, 'hero')).value);
   const thumbnails = (await readSetting(c, 'thumbnails')).value;
-  return new Set(savedRefs(hero, thumbnails).filter((r) => r.kind === 'upload').map((r) => r.id));
+  return new Set(savedRefs(banner, thumbnails).filter((r) => r.kind === 'upload').map((r) => r.id));
 };
 
 /* Runs `change`, then deletes uploads it stopped using, and uploads never saved for a day.
@@ -187,40 +187,34 @@ async function assertPhotosExist(c, refs) {
 
 export async function saveHero(db, input, by) {
   const targets = new Set((await allCategories(db)).filter((c) => c.inShop).map((c) => c.key));
-  const slides = input.slides.map((s, i) => {
-    const slide = {
-      collection: s.collection,
-      eyebrow: tidy(s.eyebrow),
-      title: tidy(s.title),
-      text: tidy(s.text),
-      cta: tidy(s.cta) || 'Shop now',
-      visible: s.visible,
-      photos: [0, 1].map((n) => (s.photos[n] ? { kind: s.photos[n].kind, id: s.photos[n].id } : null)),
-    };
-    if (!slide.title) throw invalid(`Slide ${i + 1} needs a headline.`);
-    if (!targets.has(slide.collection)) {
-      throw invalid(`Slide ${i + 1}: its button must open a collection that is in the shop menu. Choose another, or switch on “In shop menu” in Collections.`);
+  const pictures = input.pictures.map((p, i) => {
+    const picture = { image: p.image ? { kind: 'upload', id: p.image.id } : null, alt: tidy(p.alt), collection: p.collection };
+    const which = input.pictures.length > 1 ? `Picture ${i + 1}` : 'The banner';
+    if (!picture.alt) throw invalid(`${which} needs a description, for people who can’t see it.`);
+    if (!targets.has(picture.collection)) {
+      throw invalid(`${which} must open a collection that is in the shop menu. Choose another, or switch on “In shop menu” in Collections.`);
     }
-    return slide;
+    return picture;
   });
-  if (!slides.some((s) => s.visible)) throw invalid('Keep at least one slide visible.');
+  const banner = { slideshow: input.slideshow, pictures };
 
   const removed = await db.tx((c) =>
     cleaningUploads(c, async () => {
-      await assertPhotosExist(c, slides.flatMap((s) => s.photos));
-      await writeSetting(c, 'hero', { slides }, input.version);
-      await record(c, by, 'storefront.slideshow', { summary: `Saved the slideshow: ${slides.filter((s) => s.visible).length} of ${slides.length} slide(s) shown` });
+      await assertPhotosExist(c, pictures.map((p) => p.image).filter(Boolean));
+      await writeSetting(c, 'hero', banner, input.version);
+      const count = pictures.length === 1 ? '1 picture' : `${pictures.length} pictures`;
+      await record(c, by, 'storefront.banner', { summary: `Saved the home page banner: ${count}, slideshow ${banner.slideshow ? 'on' : 'off'}` });
     })
   );
   return { removed };
 }
 
-/** back to the slides in config.js */
+/** back to the banner in config.js */
 export async function resetHero(db, version, by) {
   const removed = await db.tx((c) =>
     cleaningUploads(c, async () => {
       await deleteSetting(c, 'hero', version);
-      await record(c, by, 'storefront.slideshow', { summary: 'Put the slideshow back to the website’s defaults' });
+      await record(c, by, 'storefront.banner', { summary: 'Put the home page banner back to the website’s own' });
     })
   );
   return { removed };

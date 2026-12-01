@@ -66,8 +66,9 @@ export function pickProductPhoto() {
   });
 }
 
-/** opens the computer's file chooser and uploads one photo. Resolves to { id, small } or null. */
-export function uploadSitePhoto(onStart) {
+/** opens the computer's file chooser and uploads one photo to `path`. Resolves to what the server saved
+    ({ id, small, large, width, height }), or null. */
+export function uploadSitePhoto(onStart, path = '/site-images') {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -81,7 +82,7 @@ export function uploadSitePhoto(onStart) {
       const data = new FormData();
       data.append('photo', file);
       try {
-        resolve(await api('POST', '/site-images', data));
+        resolve(await api('POST', path, data));
       } catch (err) {
         reject(err);
       }

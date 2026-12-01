@@ -109,7 +109,7 @@
       <div class="assure">
         <div>${ic('truck')}<p style="margin:0"><b>Estimated delivery</b><span>Kerala ${est(k)} · Rest of India ${est(r)}</span></p></div>
         <div>${ic('box')}<p style="margin:0"><b>Dispatched within 24 hours</b><span>Excluding Sundays &amp; public holidays. Tracking ID on WhatsApp or email.</span></p></div>
-        <div>${ic('shield')}<p style="margin:0"><b>Order on WhatsApp</b><span>No payment is taken on this website.</span></p></div>
+        <div>${ic('shield')}<p style="margin:0">${JO.data.payOnline ? '<b>Pay online or order on WhatsApp</b><span>Razorpay handles online payments.</span>' : '<b>Order on WhatsApp</b><span>No payment is taken on this website.</span>'}</p></div>
       </div>
 
       ${JO.acc('Product details', detailsBody, true)}

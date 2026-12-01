@@ -11,7 +11,7 @@ import { passwordProblem, removeAdmin, upsertAdmin } from '../src/auth.js';
 import { createDb } from '../src/db.js';
 import { setUpAppRole, TABLE_GRANTS } from '../src/db-roles.js';
 import { loadEnv, ROOT } from '../src/env.js';
-import { PERMISSIONS_POLICY, storefrontPolicy } from '../src/headers.js';
+import { PERMISSIONS_POLICY, RAZORPAY_SOURCES, storefrontPolicy } from '../src/headers.js';
 import { pendingMigrations } from '../src/migrate.js';
 import {
   PASSWORD, TEST_URL, asAdmin, caller, catalog, cookieFrom, customer, data, editBody, jerseys, jpeg, line, multipart, newProduct, ok, onSale, setUp, signIn, uploadPhoto,
@@ -129,13 +129,14 @@ describe('row-level security and the website’s own database login', () => {
     await ok(as('DELETE', `/products/${product.id}`));
     await ok(as('GET', '/audit'));
 
-    // home page: slideshow, thumbnails and uploads
+    // home page: banner, thumbnails and uploads
     let front = await ok(as('GET', '/storefront'));
     const { headers, payload } = multipart(await jpeg());
     const upload = await ok(as('POST', '/site-images', undefined, { headers, payload }), 201);
-    const slides = front.hero.slides.map(({ photos, collectionMissing, ...s }) => ({ ...s, photos: [null, null] }));
-    slides[0].photos[0] = { kind: 'upload', id: upload.id };
-    front = await ok(as('PUT', '/storefront/hero', { version: front.hero.version, slides }));
+    const wide = await ok(as('POST', '/site-images/banner', undefined, multipart(await jpeg(1600, 1000))), 201);
+    const { alt, collection } = front.hero.pictures[0];
+    const pictures = [{ image: { kind: 'upload', id: wide.id }, alt, collection }, { image: null, alt, collection }];
+    front = await ok(as('PUT', '/storefront/hero', { version: front.hero.version, slideshow: true, pictures }));
     await ok(as('PUT', '/storefront/thumbnails/retro', { photo: { kind: 'upload', id: upload.id } }));
     await ok(as('GET', '/photos?q=real'));
     await ok(as('PUT', '/storefront/thumbnails/retro', { photo: null }));
@@ -498,16 +499,28 @@ describe('browser protections (CSP, clickjacking)', () => {
   const pages = async () => (await fs.readdir(ROOT)).filter((f) => f.endsWith('.html'));
 
   test('every shop page carries the policy too, for hosts that cannot send headers', async () => {
-    const found = new Set();
+    const found = new Map();
     for (const name of await pages()) {
       const html = await fs.readFile(path.join(ROOT, name), 'utf8');
       const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1];
       assert.ok(policy, `${name} has no policy`);
       assert.match(policy, /default-src 'self'/);
       assert.ok(html.indexOf('Content-Security-Policy') < html.indexOf('<link'), `${name}: the policy must come before anything it should cover`);
-      found.add(policy);
+      found.set(name, policy);
     }
-    assert.equal(found.size, 1, 'all pages must carry the same policy');
+    const checkout = found.get('checkout.html');
+    found.delete('checkout.html');
+    assert.equal(new Set(found.values()).size, 1, 'all pages but checkout must carry the same policy');
+
+    // checkout differs by exactly what Razorpay needs, and by nothing else
+    const split = (policy) => Object.fromEntries(policy.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
+    const expected = split(found.get('index.html'));
+    for (const [name, sources] of Object.entries(RAZORPAY_SOURCES)) {
+      const key = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      expected[key] = [...(expected[key] || expected['default-src']).filter((s) => s !== "'none'"), ...sources];
+    }
+    const sorted = (policy) => Object.fromEntries(Object.entries(policy).map(([name, values]) => [name, [...values].sort()]).sort());
+    assert.deepEqual(sorted(split(checkout)), sorted(expected), 'change checkout.html (tools/make-pages.mjs) and RAZORPAY_SOURCES together');
   });
 
   test('no page has inline scripts or handlers, and the admin has no inline styles', async () => {

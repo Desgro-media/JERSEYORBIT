@@ -26,12 +26,15 @@ const pages = {
 // rules as headers (server/src/headers.js). index.html, shop.html and product.html carry this line too,
 // and a test checks that every page has it. Framing rules do not work in a <meta> tag.
 const CSP = "default-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'";
+// checkout.html alone also lets Razorpay's payment window run (the same additions as RAZORPAY_SOURCES in
+// headers.js). A server or static host that sends the stricter header still wins: both policies apply.
+const CHECKOUT_CSP = "default-src 'self'; script-src 'self' https://checkout.razorpay.com https://cdn.razorpay.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://lumberjack-metrics.razorpay.com; object-src 'none'; frame-src https://api.razorpay.com https://checkout.razorpay.com; base-uri 'self'; form-action 'self' https://api.razorpay.com";
 
 const tpl = (key, title, desc) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${key === 'checkout' ? CHECKOUT_CSP : CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${desc}">
