@@ -7,7 +7,9 @@ import rateLimit from '@fastify/rate-limit';
 import { createCatalog } from './catalog.js';
 import { AppError } from './errors.js';
 import { PERMISSIONS_POLICY, storefrontPolicy } from './headers.js';
+import { createGateway } from './razorpay.js';
 import adminRoutes from './routes/admin.js';
+import paymentRoutes from './routes/payments.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
 
@@ -33,6 +35,10 @@ export async function buildApp({ db, env, logger = true }) {
 
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof AppError) return reply.code(err.status).send({ error: err.code, message: err.message, details: err.details });
+    if (err.name === 'GatewayError') {
+      request.log.error({ reason: err.message }, 'payment service problem');
+      return reply.code(502).send({ error: 'PAYMENT_UNAVAILABLE', message: 'We couldn’t reach the payment service. Please try again in a moment.' });
+    }
     if (err.validation) {
       const fields = [...new Set(err.validation.map((v) => v.instancePath || v.params?.missingProperty).filter(Boolean))];
       return reply.code(400).send({ error: 'INVALID_INPUT', message: 'Some details are missing or not valid.', fields });
@@ -72,10 +78,13 @@ export async function buildApp({ db, env, logger = true }) {
     request.log.warn({ proxyAddress: request.socket.remoteAddress }, 'untrusted proxy: if this address is your proxy, add it to TRUST_PROXY');
   });
 
-  const catalog = createCatalog(db, app.log);
+  // online payments, when the Razorpay keys are set
+  const gateway = env.razorpay ? createGateway(env.razorpay) : null;
+  const catalog = createCatalog(db, app.log, { payOnline: !!gateway });
   await app.register(publicRoutes, { db, catalog });
-  await app.register(adminRoutes, { prefix: '/api/admin', db, env, catalog });
-  await app.register(siteRoutes, { env, catalog });
+  if (gateway) await app.register(paymentRoutes, { db, gateway });
+  await app.register(adminRoutes, { prefix: '/api/admin', db, env, catalog, gateway });
+  await app.register(siteRoutes, { env, catalog, gateway });
 
   return app;
 }

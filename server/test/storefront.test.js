@@ -1,7 +1,8 @@
-/* The Orbit Wildcard, the home page slideshow and catalog thumbnails, the dashboard, and the
+/* The Orbit Wildcard, the home page banner and catalog thumbnails, the dashboard, and the
    logic fixes from the audit. */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -278,131 +279,151 @@ describe('Orbit Wildcard: the surprise', () => {
 /* ---------- the home page ---------- */
 
 const storefront = () => ok(admin('GET', '/storefront'));
-const asSlides = (state) => state.hero.slides.map(({ photos, targetLost, ...s }) => ({ ...s, photos: photos.map((p) => p.ref) }));
-const saveHero = (slides, version) => admin('PUT', '/storefront/hero', { version, slides });
+const pic = (over = {}) => ({ image: null, alt: 'Two fans in jerseys', collection: 'all', ...over });
+const uploaded = (u, over = {}) => pic({ image: { kind: 'upload', id: u.id }, ...over });
+const saveBanner = async (pictures, { slideshow = false, version } = {}) =>
+  admin('PUT', '/storefront/hero', { version: version ?? (await storefront()).hero.version, slideshow, pictures });
+const resetBanner = async () => ok(admin('DELETE', `/storefront/hero?version=${(await storefront()).hero.version}`));
+/** what the shop is given, copied out of the sandbox that read it */
+const shopBanner = async () => {
+  const feed = (await catalog(call)).hero;
+  return feed && JSON.parse(JSON.stringify(feed));
+};
+const websitePicture = async () => JSON.parse(JSON.stringify((await website()).cfg.hero));
 async function upload(colour = '#b3123f') {
   const { headers, payload } = multipart(await jpeg(900, 1200, colour));
   return ok(admin('POST', '/site-images', undefined, { headers, payload }), 201);
 }
+async function uploadBanner(colour = '#14295c', width = 2400, height = 1600) {
+  const { headers, payload } = multipart(await jpeg(width, height, colour));
+  return ok(admin('POST', '/site-images/banner', undefined, { headers, payload }), 201);
+}
 const productPhoto = async (productId) => (await getProduct(productId)).images[0];
 const file = (url) => path.join(uploadDir, path.basename(url));
 
-describe('home page slideshow', () => {
-  test('starts with the slides from config.js, previewing exactly the photos the shop shows', async () => {
+describe('home page banner', () => {
+  test('starts as the one picture in config.js with the slideshow off, and its files are served', async () => {
     const state = await storefront();
-    assert.deepEqual([state.hero.custom, state.hero.version], [false, 0]);
-    const site = await website();
-    // arrays made inside the sandbox are copied out, or they never count as equal
-    assert.deepEqual(state.hero.slides.map((s) => s.title), Array.from(site.cfg.hero, (h) => h.title));
-    for (const [i, slide] of state.hero.slides.entries()) {
-      const shown = Array.from(site.heroPhotos(site.cfg.hero[i]), (p) => p.img.s);
-      assert.deepEqual(slide.photos.map((p) => p.preview), shown, slide.title);
+    const { image, alt, collection } = await websitePicture();
+    assert.deepEqual([state.hero.custom, state.hero.version, state.hero.slideshow, state.maxPictures], [false, 0, false, 6]);
+    assert.deepEqual(state.hero.pictures, [{ image: null, preview: image.l, alt, collection, targetLost: false }]);
+    for (const url of [image.s, image.l]) assert.equal((await call('GET', `/${url}`)).statusCode, 200, url);
+    assert.equal(await shopBanner(), undefined, 'nothing saved yet, so the shop uses config.js');
+  });
+
+  test('an uploaded picture, its description and where it leads reach the shop, large enough to stay sharp', async () => {
+    const mine = await uploadBanner();
+    assert.deepEqual([mine.width, mine.height], [2400, 1600]);
+    for (const [url, width] of [[mine.small, 768], [mine.large, 1920]]) {
+      assert.match(url, new RegExp(`-${width}\\.webp$`));
+      assert.equal((await sharp(await fs.readFile(file(url))).metadata()).width, width);
+      assert.equal((await call('GET', `/${url}`)).statusCode, 200, url);
     }
-    assert.equal((await catalog(call)).hero, undefined, 'nothing saved yet, so the shop uses config.js');
+    const saved = await ok(saveBanner([uploaded(mine, { alt: '  New   season  is here ', collection: 'retro' })]));
+    assert.deepEqual([saved.hero.custom, saved.hero.pictures[0].preview], [true, mine.large]);
+    assert.deepEqual(await shopBanner(), { pictures: [{ image: { s: mine.small, l: mine.large, w: 2400, h: 1600 }, alt: 'New season is here', collection: 'retro' }] });
+    assert.match((await lastEntry('storefront.banner')).summary, /1 picture, slideshow off/);
+    await resetBanner();
   });
 
-  test('saving the defaults unchanged works', async () => {
-    const state = await storefront();
-    await ok(saveHero(asSlides(state), state.hero.version));
-    assert.equal((await catalog(call)).hero.length, 3);
+  test('where it leads can change while the website’s own picture stays', async () => {
+    await ok(saveBanner([pic({ collection: 'retro' })]));
+    const [shown] = (await shopBanner()).pictures;
+    assert.deepEqual([shown.collection, shown.image], ['retro', (await websitePicture()).image]);
+    await resetBanner();
   });
 
-  test('own photos, product photos, texts, order and visibility reach the shop', async () => {
-    const state = await storefront();
-    const slides = asSlides(state);
-    const mine = await upload();
-    const target = jerseys[40];
-    const chosen = await productPhoto(target.id);
-    slides[1] = { ...slides[1], title: 'Legends, restocked', photos: [{ kind: 'upload', id: mine.id }, { kind: 'product', id: chosen.id }] };
-    slides[2] = { ...slides[2], visible: false };
-    await ok(saveHero([slides[1], slides[0], slides[2]], state.hero.version));
+  test('with the slideshow off only the first picture shows, and the others are kept for later', async () => {
+    const [second, third] = [await uploadBanner('#222222'), await uploadBanner('#b4f55f')];
+    const pictures = [pic({ alt: 'First' }), uploaded(second, { alt: 'Second' }), uploaded(third, { alt: 'Third', collection: 'retro' })];
+    const off = await ok(saveBanner(pictures));
+    assert.deepEqual((await shopBanner()).pictures.map((p) => p.alt), ['First']);
+    assert.deepEqual(off.hero.pictures.map((p) => p.alt), ['First', 'Second', 'Third']);
+    // another change to the storefront must not tidy away pictures that are only waiting
+    await db.query("UPDATE site_images SET created_at = now() - interval '25 hours'");
+    await ok(admin('PUT', '/storefront/thumbnails/socks', { photo: null }));
+    for (const kept of [second, third]) assert.ok((await exists(file(kept.small))) && (await exists(file(kept.large))));
 
-    const feed = (await catalog(call)).hero;
-    assert.deepEqual(feed.map((s) => s.title), ['Legends, restocked', slides[0].title]);
-    assert.equal(feed[0].photos[0].s, mine.small);
-    assert.deepEqual([feed[0].photos[1].s, feed[0].photos[1].p], [chosen.small, (await getProduct(target.id)).handle]);
-    const site = await website();
-    const pictures = Array.from(site.heroPhotos(site.data.hero[0]), (p) => [p.img.s, p.href]);
-    assert.deepEqual(pictures[0], [mine.small, `shop.html?c=${slides[1].collection}`]);
-    assert.equal(pictures[1][1], `product.html?p=${(await getProduct(target.id)).handle}`);
-    assert.match((await lastEntry('storefront.slideshow')).summary, /2 of 3 slide/);
+    const on = await ok(saveBanner(pictures, { slideshow: true }));
+    assert.equal(on.hero.slideshow, true);
+    const shown = (await shopBanner()).pictures;
+    assert.deepEqual(shown.map((p) => [p.alt, p.collection]), [['First', 'all'], ['Second', 'all'], ['Third', 'retro']]);
+    assert.equal(shown[1].image.l, second.large);
+    assert.match((await lastEntry('storefront.banner')).summary, /3 pictures, slideshow on/);
+
+    await ok(saveBanner([pictures[2], pictures[0]]));
+    assert.deepEqual((await shopBanner()).pictures.map((p) => p.alt), ['Third'], 'the order decides which one shows');
+    assert.ok(!(await exists(file(second.large))), 'a removed picture’s upload goes');
+    assert.ok(await exists(file(third.large)));
+    await resetBanner();
+    assert.ok(!(await exists(file(third.large))));
   });
 
-  test('a hidden or deleted product falls back to automatic, and the admin is told why', async () => {
-    const target = jerseys[40];
-    const product = await getProduct(target.id);
-    await ok(admin('PUT', `/products/${target.id}`, { ...editBody(product), published: false }));
-    assert.equal((await catalog(call)).hero[0].photos[1], null);
-    const state = await storefront();
-    assert.equal(state.hero.slides[0].photos[1].problem, 'hidden');
-    assert.ok(state.hero.slides[0].photos[1].preview, 'the automatic photo is previewed instead');
-    const shown = await website();
-    assert.equal(shown.heroPhotos(shown.data.hero[0])[1].img.s, state.hero.slides[0].photos[1].preview);
-
-    await ok(admin('DELETE', `/products/${target.id}`));
-    assert.equal((await storefront()).hero.slides[0].photos[1].problem, 'gone');
-    const after = await storefront();
-    const res = await saveHero(asSlides(after), after.hero.version);
-    assert.equal(res.statusCode, 400, 'a photo that is gone must be chosen again');
-    assert.match(res.json().message, /no longer exists/);
-  });
-
-  test('bad slides are refused and change nothing', async () => {
-    const state = await storefront();
-    const good = asSlides(state).map((s) => ({ ...s, photos: [null, null] }));
+  test('bad banners are refused and change nothing', async () => {
+    const product = await productPhoto(jerseys[40].id);
     const cases = [
-      good.map((s) => ({ ...s, visible: false })),
-      good.map((s, i) => (i ? s : { ...s, title: '   ' })),
-      good.map((s, i) => (i ? s : { ...s, collection: 'no-such' })),
-      good.map((s, i) => (i ? s : { ...s, photos: [{ kind: 'upload', id: 424242 }, null] })),
-      good.map((s, i) => (i ? s : { ...s, photos: [{ kind: 'url', id: 1 }, null] })),
-      good.map((s, i) => (i ? s : { ...s, photos: [null] })),
-      [...good, ...good, ...good],
       [],
+      Array.from({ length: 7 }, () => pic()),
+      [pic({ alt: '   ' })],
+      [pic({ alt: 'x'.repeat(201) })],
+      [pic({ collection: 'no-such' })],
+      [uploaded({ id: 424242 })],
+      [pic({ image: { kind: 'product', id: product.id } })],
+      [pic({ image: { kind: 'url', id: 1 } })],
+      [pic({ image: { kind: 'upload' } })],
+      [pic({ image: 'https://elsewhere.example/banner.jpg' })],
+      [{ alt: 'No picture field', collection: 'all' }],
     ];
-    for (const slides of cases) {
-      const res = await saveHero(slides, state.hero.version);
-      assert.equal(res.statusCode, 400, res.body);
+    for (const pictures of cases) {
+      const res = await saveBanner(pictures, { version: 0 });
+      assert.equal(res.statusCode, 400, `${JSON.stringify(pictures).slice(0, 80)}: ${res.body}`);
     }
-    assert.equal((await storefront()).hero.version, state.hero.version);
-    assert.equal((await saveHero(good, state.hero.version - 1)).json().error, 'SETTINGS_CHANGED');
+    const second = await saveBanner([pic(), pic({ alt: ' ' })], { version: 0 });
+    assert.match(second.json().message, /Picture 2/);
+    for (const body of [{ version: 0, pictures: [pic()] }, { version: 0, slides: [] }, { version: 0, image: null, alt: 'x', collection: 'all' }]) {
+      assert.equal((await admin('PUT', '/storefront/hero', body)).statusCode, 400, JSON.stringify(body));
+    }
+    assert.equal((await storefront()).hero.custom, false);
+    const first = await ok(saveBanner([pic()], { version: 0 }));
+    assert.equal((await saveBanner([pic()], { version: first.hero.version + 5 })).json().error, 'SETTINGS_CHANGED');
+    await resetBanner();
   });
 
-  test('a slide button can only open a collection the shop knows, and a lost one is pointed out', async () => {
+  test('a picture can only lead to a collection the shop knows, and a lost one is pointed out', async () => {
     await ok(admin('POST', '/collections', { title: 'Hidden Picks', inMenu: false }), 201);
-    let state = await storefront();
-    const slides = asSlides(state).map((s) => ({ ...s, photos: [null, null] }));
-    const refused = await saveHero(slides.map((s, i) => (i ? s : { ...s, collection: 'hidden-picks' })), state.hero.version);
+    const refused = await saveBanner([pic({ collection: 'hidden-picks' })]);
     assert.equal(refused.statusCode, 400);
     assert.match(refused.json().message, /shop menu/);
 
     await ok(admin('PATCH', '/collections/hidden-picks', { inMenu: true }));
-    state = await ok(saveHero(slides.map((s, i) => (i ? s : { ...s, collection: 'hidden-picks' })), state.hero.version));
-    assert.equal(state.hero.slides[0].targetLost, false);
+    const state = await ok(saveBanner([pic(), pic({ collection: 'hidden-picks' })]));
+    assert.deepEqual(state.hero.pictures.map((p) => p.targetLost), [false, false]);
     await ok(admin('DELETE', '/collections/hidden-picks'));
-    state = await storefront();
-    assert.equal(state.hero.slides[0].targetLost, true);
-    await ok(admin('DELETE', `/storefront/hero?version=${state.hero.version}`));
+    assert.deepEqual((await storefront()).hero.pictures.map((p) => p.targetLost), [false, true]);
+    await resetBanner();
   });
 
-  test('uploads that nothing uses any more are deleted; defaults can be restored', async () => {
-    let state = await storefront();
-    const first = await upload('#14295c');
-    const slides = asSlides(state).map((s) => ({ ...s, photos: [null, null] }));
-    slides[0].photos[0] = { kind: 'upload', id: first.id };
-    state = await ok(saveHero(slides, state.hero.version));
-    assert.ok(await exists(file(first.small)));
-
-    const second = await upload('#b4f55f');
-    slides[0].photos[0] = { kind: 'upload', id: second.id };
-    state = await ok(saveHero(slides, state.hero.version));
-    assert.ok(!(await exists(file(first.small))), 'the replaced upload is removed');
-    assert.ok(await exists(file(second.small)));
-
-    state = await ok(admin('DELETE', `/storefront/hero?version=${state.hero.version}`));
+  test('a replaced upload is deleted', async () => {
+    const first = await uploadBanner('#14295c');
+    await ok(saveBanner([uploaded(first)]));
+    const second = await uploadBanner('#b4f55f');
+    await ok(saveBanner([uploaded(second)]));
+    assert.ok(!(await exists(file(first.small))) && !(await exists(file(first.large))));
+    assert.ok(await exists(file(second.large)));
+    const state = await resetBanner();
     assert.deepEqual([state.hero.custom, state.hero.version], [false, 0]);
-    assert.ok(!(await exists(file(second.small))));
-    assert.equal((await catalog(call)).hero, undefined);
+    assert.ok(!(await exists(file(second.small))) && !(await exists(file(second.large))));
+    assert.equal(await shopBanner(), undefined);
+  });
+
+  test('the slideshow of product photos saved by the earlier version is ignored, and can be saved over', async () => {
+    const old = { slides: [{ collection: 'retro', eyebrow: '', title: 'Old slide', text: '', cta: 'Shop', visible: true, photos: [null, null] }] };
+    await db.query("INSERT INTO settings (key, value, version) VALUES ('hero', $1, 4)", [JSON.stringify(old)]);
+    assert.equal(await shopBanner(), undefined);
+    const state = await storefront();
+    assert.deepEqual([state.hero.custom, state.hero.version], [false, 4]);
+    assert.equal((await ok(saveBanner([pic()], { version: 4 }))).hero.custom, true);
+    await resetBanner();
   });
 
   test('an upload waiting to be saved is kept, and an abandoned one goes after a day', async () => {
@@ -414,16 +435,13 @@ describe('home page slideshow', () => {
     assert.ok(!(await exists(file(waiting.small))));
   });
 
-  test('what is typed into a slide cannot run as code in the shop', async () => {
-    const state = await storefront();
-    const hostile = '<img src=x onerror=alert(1)>';
-    const slides = asSlides(state).map((s) => ({ ...s, eyebrow: hostile.slice(0, 40), title: hostile, text: hostile, cta: hostile.slice(0, 30), photos: [null, null] }));
-    await ok(saveHero(slides, state.hero.version));
-    const feed = await catalogScript(call);
-    assert.ok(feed.includes(JSON.stringify(hostile)), 'stored as text; the shop escapes it when drawing');
+  test('what is typed as a description cannot run as code in the shop', async () => {
+    const hostile = '"><img src=x onerror=alert(1)>';
+    await ok(saveBanner([pic({ alt: hostile }), pic({ alt: hostile })], { slideshow: true }));
+    assert.ok((await catalogScript(call)).includes(JSON.stringify(hostile)), 'stored as text; the shop escapes it when drawing');
     const home = await fs.readFile(path.join(ROOT, 'assets/js/home.js'), 'utf8');
-    for (const field of ['s.h.eyebrow', 's.h.title', 's.h.text', 's.h.cta']) assert.ok(home.includes(`esc(${field})`), field);
-    await ok(admin('DELETE', `/storefront/hero?version=${(await storefront()).hero.version}`));
+    for (const field of ['picture.alt', 'photo.s', 'photo.l']) assert.ok(home.includes(`esc(${field})`), field);
+    await resetBanner();
   });
 });
 

@@ -7,13 +7,14 @@ import { buildCatalog } from '../catalog.js';
 import { createCollection, deleteCollection, listCollections, updateCollection } from '../collections.js';
 import { dashboard, DASHBOARD_DAYS } from '../dashboard.js';
 import { AppError, invalid } from '../errors.js';
-import { removeImageFiles, saveImage } from '../images.js';
+import { removeImageFiles, saveImage, BANNER_SIZES } from '../images.js';
 import { eraseOrder, getOrder, listOrders, updateOrder, ORDER_VIEWS, STATUSES } from '../orders.js';
+import { checkPayment } from '../payments.js';
 import {
   addImage, bulkProducts, createProduct, deleteProduct, duplicateProduct, getProduct, listProducts, moveProduct,
   orderImages, removeImage, updateProduct, BULK_ACTIONS, PRODUCT_FILTERS, PRODUCT_MOVES, PRODUCT_SORTS,
 } from '../products.js';
-import { addSiteImage, listProductPhotos, resetHero, saveHero, saveThumbnail, storefrontState, MAX_SLIDES } from '../storefront.js';
+import { addSiteImage, listProductPhotos, resetHero, saveHero, saveThumbnail, storefrontState, MAX_PICTURES } from '../storefront.js';
 import { repickJersey, saveWildcard, wildcardAdmin, MAX_DAILY, MODES } from '../wildcard.js';
 
 const COOKIE = 'jo_admin';
@@ -56,20 +57,21 @@ const collectionFields = { title: text(60), blurb: text(120), inMenu: { type: 'b
 const version = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
 // a photo place: a reference to an uploaded or product photo, or null for "automatic"
 const photoRef = { ...body({ kind: choice(['upload', 'product']), id }, ['kind', 'id']), type: ['object', 'null'] };
-const slide = body(
+// the home page banner: its pictures (each an upload, or null for the website's own) and the slideshow switch
+const bannerPicture = body(
   {
+    image: { ...body({ kind: choice(['upload']), id }, ['kind', 'id']), type: ['object', 'null'] },
+    alt: text(200),
     collection: text(40),
-    eyebrow: text(40),
-    title: text(60),
-    text: text(160),
-    cta: text(30),
-    visible: { type: 'boolean' },
-    photos: { type: 'array', minItems: 2, maxItems: 2, items: photoRef },
   },
-  ['collection', 'title', 'visible', 'photos']
+  ['image', 'alt', 'collection']
+);
+const bannerBody = body(
+  { version, slideshow: { type: 'boolean' }, pictures: { type: 'array', minItems: 1, maxItems: MAX_PICTURES, items: bannerPicture } },
+  ['version', 'slideshow', 'pictures']
 );
 
-export default async function adminRoutes(app, { db, env, catalog }) {
+export default async function adminRoutes(app, { db, env, catalog, gateway }) {
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 } });
 
   const cookieOptions = { path: '/api/admin', httpOnly: true, sameSite: 'strict', secure: env.production };
@@ -179,7 +181,14 @@ export default async function adminRoutes(app, { db, env, catalog }) {
     listOrders(db, request.query)
   );
 
-  app.get('/orders/:id', { schema: { params: idParams } }, async (request) => getOrder(db, request.params.id));
+  // whether the order screen can offer "Check with Razorpay"
+  app.get('/orders/:id', { schema: { params: idParams } }, async (request) => ({ ...(await getOrder(db, request.params.id)), paymentsOn: !!gateway }));
+
+  app.post('/orders/:id/payment-check', { config: { rateLimit: { max: 30, timeWindow: '5 minutes' } }, schema: { params: idParams } }, async (request) => {
+    if (!gateway) throw new AppError(409, 'PAYMENTS_OFF', 'Online payments are not set up on this server.');
+    const { order, attempts } = await checkPayment(db, gateway, request.params.id, by(request));
+    return { ...order, paymentsOn: true, attempts };
+  });
 
   app.patch(
     '/orders/:id',
@@ -209,7 +218,7 @@ export default async function adminRoutes(app, { db, env, catalog }) {
 
   app.post('/orders/:id/repick', { schema: { params: idParams } }, async (request) => repickJersey(db, request.params.id, by(request)));
 
-  /* ---------- home page: slideshow and catalog thumbnails ---------- */
+  /* ---------- home page: banner and catalog thumbnails ---------- */
   const storefront = async () => storefrontState(db, await buildCatalog(db, { extras: false }));
   /** save, delete uploads nothing uses any more, and rebuild the shop's catalog */
   const afterStorefront = async ({ removed }) => {
@@ -220,11 +229,7 @@ export default async function adminRoutes(app, { db, env, catalog }) {
 
   app.get('/storefront', async () => storefront());
 
-  app.put(
-    '/storefront/hero',
-    { schema: { body: body({ version, slides: { type: 'array', minItems: 1, maxItems: MAX_SLIDES, items: slide } }, ['version', 'slides']) } },
-    async (request) => afterStorefront(await saveHero(db, request.body, by(request)))
-  );
+  app.put('/storefront/hero', { schema: { body: bannerBody } }, async (request) => afterStorefront(await saveHero(db, request.body, by(request))));
 
   app.delete('/storefront/hero', { schema: { querystring: body({ version }, ['version']) } }, async (request) =>
     afterStorefront(await resetHero(db, request.query.version, by(request)))
@@ -357,11 +362,11 @@ export default async function adminRoutes(app, { db, env, catalog }) {
 
   /* ---------- photos ---------- */
   /** checks and stores the uploaded photo, then `keep`s it; the files go if that fails */
-  async function receivePhoto(request, keep) {
+  async function receivePhoto(request, keep, sizes) {
     if (!request.isMultipart()) throw invalid('Choose a photo to upload.');
     const part = await request.file();
     if (!part) throw invalid('Choose a photo to upload.');
-    const image = await saveImage(await part.toBuffer(), env.uploadDir);
+    const image = await saveImage(await part.toBuffer(), env.uploadDir, sizes);
     try {
       return await keep(image);
     } catch (err) {
@@ -376,8 +381,10 @@ export default async function adminRoutes(app, { db, env, catalog }) {
     return reply.code(201).send(changed(product));
   });
 
-  // a photo for the slideshow or a catalog thumbnail; it is used once a setting points at it
-  app.post('/site-images', async (request, reply) => reply.code(201).send(await receivePhoto(request, (image) => addSiteImage(db, image))));
+  // a picture for the banner or a catalog thumbnail; it is used once a setting points at it
+  const keepSiteImage = (image) => addSiteImage(db, image);
+  app.post('/site-images', async (request, reply) => reply.code(201).send(await receivePhoto(request, keepSiteImage)));
+  app.post('/site-images/banner', async (request, reply) => reply.code(201).send(await receivePhoto(request, keepSiteImage, BANNER_SIZES)));
 
   app.put(
     '/products/:id/images/order',

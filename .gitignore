@@ -17,3 +17,7 @@ node_modules/
 server/uploads/
 *.sql.gz
 *.dump
+# Key files downloaded from a payment gateway or cloud console, such as rzp-key.csv
+rzp-key*
+rzp_key*
+*.csv

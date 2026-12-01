@@ -36,14 +36,21 @@ Days are Indian calendar days. Periods are the last 7, 30 or 90 days including t
 
 Also: order pipeline, latest orders, today's wildcard places, catalog health, low stock, daily sales and daily orders (two charts, never one chart with two scales), top jerseys, sizes sold, Kerala against the rest of India, and latest activity (owners).
 
-## 3. Home page slideshow and catalog thumbnails
+## 3. Home page banner and catalog thumbnails
 
-- A new **Storefront** screen. Each slide has two photo places, its texts, the collection its button opens, and a visible switch. Slides can be added (up to 6), removed and reordered. "Use the website's defaults" returns to `config.js`.
-- Each photo place and each catalog thumbnail is **automatic** (as now), an **uploaded photo**, or a **product photo** picked from the catalog.
-- Product photos are stored as references. If the photo is deleted, or its product hidden, the shop falls back to automatic, and the screen says why.
+A single banner picture replaced the first version's slideshow of product photos. A slideshow of whole pictures can be switched on.
+
+- The top of the home page shows one picture while the slideshow is off, which is the default. Pictures are always shown whole, because their words are part of them, and no taller than the screen below the header.
+- On the **Storefront** screen the admin keeps a list of 1 to 6 pictures. Each is uploaded (or is the website's own), described (read out by screen readers, since the words are inside the picture) and given the collection that tapping it opens. Pictures can be reordered and removed.
+- **Slideshow off:** only the first picture is sent to the shop. The others stay saved, and their uploads are not tidied away. **On:** they take turns in order. The arrows and dots sit below the picture, so they never cover it. It pauses on hover, keyboard focus and the page's pause button, and does not move by itself for people who ask for less motion.
+- "Use the website's own banner" returns to `config.js`.
+- Banner uploads are saved 768 and 1920 pixels wide, so they stay sharp on a computer.
+- Settings saved by the first version's slideshow are ignored.
+- Each catalog thumbnail is **automatic**, an **uploaded photo**, or a **product photo** picked from the catalog.
+- Product photos are stored as references. If the photo is deleted, or its product hidden, the thumbnail falls back to automatic, and the screen says why.
 - Uploads go through the same checks as product photos. Uploads that nothing uses any more are deleted.
 - The settings reach the shop in the catalog file. Without the backend, the shop keeps using `config.js`.
-- Automatic photos are picked by the website's own code (`assets/js/core.js`), run on the server, so the admin preview cannot drift from the shop.
+- Automatic thumbnails are picked by the website's own code (`assets/js/core.js`), run on the server, so the admin preview cannot drift from the shop.
 
 ## 4. Orbit Wildcard
 
@@ -60,7 +67,7 @@ Also: order pipeline, latest orders, today's wildcard places, catalog health, lo
 7. A waiting wildcard order can be given **another random jersey** (for example if the first is damaged). It is logged.
 8. If the server cannot be reached, no wildcard order is sent, because the limit could not be checked.
 
-**Known limit:** the site takes no payment, so someone could claim places with made-up phone numbers. Claims are rate limited, and cancelling a fake order frees its place at once.
+**Known limit:** a place is held when the order is placed, before any payment, so someone could claim places with made-up phone numbers. Claims are rate limited, and cancelling a fake order frees its place at once.
 
 ## 5. Data (`003_storefront_and_wildcard.sql`)
 
@@ -73,7 +80,7 @@ Also: order pipeline, latest orders, today's wildcard places, catalog health, lo
 | `GET /api/wildcard`, `POST /api/wildcard/orders` | Public, rate limited |
 | `GET /api/admin/summary?days=` | Admin |
 | `GET /api/admin/storefront`, `PUT .../hero`, `DELETE .../hero`, `PUT .../thumbnails/:key` | Admin |
-| `POST /api/admin/site-images`, `GET /api/admin/photos` | Admin |
+| `POST /api/admin/site-images`, `POST /api/admin/site-images/banner`, `GET /api/admin/photos` | Admin |
 | `GET /api/admin/wildcard` | Admin |
 | `PUT /api/admin/wildcard` | **Owner** |
 | `POST /api/admin/orders/:id/reroll` | Admin |

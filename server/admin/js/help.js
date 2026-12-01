@@ -7,7 +7,7 @@ export const HELP = {
   // dashboard: right now
   attention: 'Things waiting for you right now, whatever days you pick further down. Red ones are urgent. “View” opens a list of exactly those orders.',
   'orders-now': 'Where your orders stand right now. Tap a box that has a list to see those orders.',
-  'to-confirm': 'New orders waiting for you. Confirm one after the customer’s WhatsApp message and payment arrive.',
+  'to-confirm': 'New orders waiting for you. Confirm one after its payment arrives. Online payments confirmed by Razorpay show as Paid by themselves; check any other payment yourself.',
   'to-pack': 'Confirmed orders that you haven’t marked as packed yet.',
   'to-ship': 'Packed orders waiting to go to the courier.',
   'on-the-way': 'Orders you marked as shipped, not yet marked delivered.',

@@ -14,6 +14,34 @@
   const cta = (title, text) => `<section class="section section--soft"><div class="wrap" style="text-align:center"><h2 style="font-size:clamp(30px,4vw,52px);text-transform:uppercase;margin-bottom:10px">${title}</h2><p style="color:var(--muted);max-width:52ch;margin:0 auto 24px">${text}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${JO.wa('Hi Jersey Orbit!')}" target="_blank" rel="noopener">${ic('whatsapp')} Chat on WhatsApp</a><a class="btn btn--outline" href="mailto:${CFG.contact.email}">${ic('mail')} Email us</a></div></div></section>`;
 
   const R = {};
+  // true only when the shop's server says it takes online payment. Plain static hosting never does.
+  const payOnline = !!JO.data.payOnline;
+
+  /* ---------- Razorpay ---------- */
+  let razorpayLoading = null;
+  /** Razorpay's payment window, fetched only once someone chooses to pay. Resolves to true if it can be used. */
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve(true);
+    razorpayLoading =
+      razorpayLoading ||
+      new Promise((resolve) => {
+        const script = document.createElement('script');
+        let timer = null;
+        const done = () => {
+          clearTimeout(timer);
+          if (!window.Razorpay) {
+            script.remove();
+            razorpayLoading = null; // the next press tries again
+          }
+          resolve(!!window.Razorpay);
+        };
+        timer = setTimeout(done, 15000);
+        script.onload = script.onerror = done;
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js'; // Razorpay says never to copy this file
+        document.head.appendChild(script);
+      });
+    return razorpayLoading;
+  }
 
   /* ---------- cart ---------- */
   R.cart = () => {
@@ -31,7 +59,7 @@
       const refocus = JO.holdFocus(root);
       root.innerHTML = `<div class="cartp">
         <div>${JO.shipBarHtml()}<ul>${lines.map((l) => JO.lineHtml(l, true)).join('')}</ul><p style="margin-top:20px"><a class="link-arrow" href="shop.html">Continue shopping ${ic('arrow')}</a></p></div>
-        <aside class="summary" aria-label="Order summary"><h2>Order summary</h2>${JO.noteHtml()}${JO.cartTotalsHtml()}<a class="btn btn--block" href="${JO.cart.checkoutUrl()}" data-checkout>Checkout ${ic('arrow')}</a><p style="font-size:12.5px;color:var(--muted);margin:14px 0 0;text-align:center">No payment is taken on this website.</p></aside>
+        <aside class="summary" aria-label="Order summary"><h2>Order summary</h2>${JO.noteHtml()}${JO.cartTotalsHtml()}<a class="btn btn--block" href="${JO.cart.checkoutUrl()}" data-checkout>Checkout ${ic('arrow')}</a><p style="font-size:12.5px;color:var(--muted);margin:14px 0 0;text-align:center">${payOnline ? 'Pay online or order on WhatsApp.' : 'No payment is taken on this website.'}</p></aside>
       </div>`;
       refocus();
       $('[data-cart-rec]').innerHTML = recs();
@@ -117,7 +145,7 @@
 
   /* ---------- faq ---------- */
   R.faq = () => {
-    main.innerHTML = `<div class="wrap">${phead('Frequently asked questions', 'Everything about delivery, tracking, returns and sizes.', 'FAQ')}<div class="prose" style="max-width:900px;padding-bottom:clamp(30px,5vw,70px)">${CFG.faq.map((f, i) => JO.acc(f.q, `<p style="margin:0">${f.a}</p>`, i === 0)).join('')}</div></div>${cta('Still have questions?', 'Our team is happy to help with sizing, stock and orders.')}`;
+    main.innerHTML = `<div class="wrap">${phead('Frequently asked questions', 'Everything about delivery, tracking, returns and sizes.', 'FAQ')}<div class="prose" style="max-width:900px;padding-bottom:clamp(30px,5vw,70px)">${CFG.faq.map((f, i) => JO.acc(f.q, `<p style="margin:0">${(payOnline && f.aOnline) || f.a}</p>`, i === 0)).join('')}</div></div>${cta('Still have questions?', 'Our team is happy to help with sizing, stock and orders.')}`;
   };
 
   /* ---------- track ---------- */
@@ -129,6 +157,7 @@
         ${row('Placed', new Date(o.placedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}
         ${row('Items', o.items.map((i) => `${esc(i.title)} (${i.size === 'One Size' ? 'one size' : 'size ' + esc(i.size)}) × ${esc(i.quantity)}`).join('<br>'))}
         ${row('Total', money(o.total))}
+        ${row('Payment', { paid: 'Received', refunded: 'Refunded', unpaid: 'Not received yet' }[o.payment])}
         ${row('Courier', esc(o.courier))}
         ${row('Tracking ID', esc(o.trackingId))}
       </dl></div>`;
@@ -222,7 +251,7 @@
     if (!lines.length) return emptyCheckout('Nothing to check out', 'Add a jersey to your cart first.', `<a class="btn" href="shop.html">Browse jerseys ${ic('arrow')}</a>`);
     checkoutForm({
       title: 'Checkout',
-      intro: 'Add your delivery details, then send the order to us on WhatsApp. No payment is taken on this website.',
+      intro: payOnline ? 'Add your delivery details, then pay online or send the order to us on WhatsApp.' : 'Add your delivery details, then send the order to us on WhatsApp. No payment is taken on this website.',
       sub: lines.reduce((n, l) => n + l.price * l.qty, 0),
       fee: JO.shippingFee(lines),
       summary: lines.map((l) => `<li><span class="co-lines__img">${JO.imgTag(l.img, { widths: [200], alt: '' })}</span><span><b>${esc(l.p.t)}</b><small>${l.size === 'One Size' ? 'One size' : 'Size ' + esc(l.size)} × ${l.qty}</small></span><em>${money(l.price * l.qty)}</em></li>`).join(''),
@@ -253,7 +282,7 @@
     if (!live.sizes.length) return emptyCheckout('No surprise jerseys right now', 'Please check back soon.', home);
     checkoutForm({
       title: W.name,
-      intro: 'Pick your size and add your delivery details. We choose your jersey at random, and it stays a surprise until it arrives. No payment is taken on this website.',
+      intro: `Pick your size and add your delivery details. We choose your jersey at random, and it stays a surprise until it arrives.${payOnline ? '' : ' No payment is taken on this website.'}`,
       sub: live.price,
       fee: live.shipping,
       summary: `<li><span class="co-lines__img"><img src="${esc(W.image)}" alt="" width="64" height="54"></span><span><b>${esc(W.name)}</b><small>Surprise jersey × 1</small></span><em>${money(live.price)}</em></li>`,
@@ -268,6 +297,9 @@
       buyNow: false,
       clearCart: false,
       doneNote: ' Your jersey stays a surprise until it arrives!',
+      // outside India nothing reaches the server, so it can't hold one of today's places
+      abroadWarning: 'No wildcard place is held for you until we confirm it on WhatsApp.',
+      abroadQuestion: 'Is a wildcard available for me? I know no place is held until you confirm.',
     });
     JO.markLoaded(main);
   }
@@ -275,8 +307,12 @@
   function checkoutForm(mode) {
     const { sub, fee } = mode;
     const shipText = fee ? money(fee) : 'Free';
-    const AREAS = { kerala: 'Kerala', india: 'Outside Kerala' };
+    const AREAS = { kerala: 'Kerala', india: 'Rest of India' };
+    // Not one of AREAS: the server only takes Indian addresses, so it can never be charged through Razorpay.
+    // It is arranged and paid for on WhatsApp.
+    const ABROAD = 'international';
     const field = (id, label, attrs, error) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${id.slice(3)}" ${attrs}><span class="err">${error}</span></div>`;
+    const NOTE_STYLE = 'font-size:13px;color:var(--muted);margin:0;text-align:center';
     main.innerHTML = `<div class="wrap">${phead(mode.title, mode.intro, 'Checkout')}
       <div class="cartp">
         <form class="form" data-checkout-form novalidate>
@@ -290,25 +326,84 @@
             ${field('co-city', 'Town / city', 'autocomplete="address-level2"', 'Please enter your town or city.')}
             ${field('co-pin', 'PIN code', 'inputmode="numeric" maxlength="6" autocomplete="postal-code"', 'Enter a 6-digit PIN code.')}
           </div>
-          <div class="field"><label for="co-area">Delivery area</label><select id="co-area" name="area"><option value="">Choose…</option>${Object.entries(AREAS).map(([k, name]) => `<option value="${k}">${name} — ${CFG.shipping[k].minDays}–${CFG.shipping[k].maxDays} business days</option>`).join('')}</select><span class="err">Please choose your delivery area.</span></div>
+          <div class="field"><label for="co-area">Delivery area</label><select id="co-area" name="area"><option value="">Choose…</option>${Object.entries(AREAS).map(([k, name]) => `<option value="${k}">${name} — ${CFG.shipping[k].minDays}–${CFG.shipping[k].maxDays} business days</option>`).join('')}<option value="${ABROAD}">Outside India (international)</option></select><span class="err">Please choose your delivery area.</span></div>
+          <div class="callout" data-co-abroad role="status" style="margin:0" hidden><b>Delivery outside India is arranged on WhatsApp</b> (${esc(CFG.contact.internationalWhatsappDisplay)}). Send us your order there, and we’ll confirm the shipping cost and how to pay. Nothing is paid on this website.${mode.abroadWarning ? ` <b>${mode.abroadWarning}</b>` : ''}</div>
+          <div class="field" data-co-country hidden><label for="co-country">Country</label><input id="co-country" name="country" autocomplete="country-name" maxlength="60"><span class="err">Please enter your country.</span></div>
           <div class="field"><label for="co-note">Order note (optional)</label><textarea id="co-note" name="note" style="min-height:70px" maxlength="500">${esc(mode.note)}</textarea></div>
           <div class="callout" data-co-alert role="alert" tabindex="-1" style="margin:0;background:#ffe3ec;color:#8a0f38" hidden></div>
-          <button class="btn btn--block" type="submit">${ic('whatsapp')} Send order on WhatsApp</button>
-          <p style="font-size:13px;color:var(--muted);margin:0;text-align:center">We use these details to process and deliver your order.</p>
+          ${
+            payOnline
+              ? `<button class="btn btn--block" type="submit" data-pay>${ic('shield')} Pay ${money(sub + fee)} online</button>
+          <button class="btn btn--outline btn--block" type="submit">${ic('whatsapp')} Order on WhatsApp instead</button>
+          <p data-co-paynote style="${NOTE_STYLE}">Razorpay handles online payments, so your card, UPI and bank details never reach this website.</p>`
+              : `<button class="btn btn--block" type="submit">${ic('whatsapp')} Send order on WhatsApp</button>`
+          }
+          <p style="${NOTE_STYLE}">We use these details to process and deliver your order.</p>
         </form>
         <aside class="summary" aria-label="Your order"><h2>Your order</h2>
           <ul class="co-lines">${mode.summary}</ul>
-          <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Shipping</span><span>${shipText}</span></div><div class="grand"><span>Total</span><span>${money(sub + fee)}</span></div></div>
+          <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Shipping</span><span data-co-ship>${shipText}</span></div><div class="grand"><span>Total</span><span data-co-total>${money(sub + fee)}</span></div></div>
         </aside>
       </div></div>`;
     const form = $('[data-checkout-form]');
-    const submit = $('button[type="submit"]', form),
-      submitHtml = submit.innerHTML,
+    // one button without online payment, two with it
+    const buttons = $$('button[type="submit"]', form),
+      labels = buttons.map((b) => b.innerHTML),
       alertBox = $('[data-co-alert]', form);
+    const setBusy = (button, text) => {
+      buttons.forEach((b) => (b.disabled = true));
+      button.textContent = text;
+    };
+    /* what changes when the delivery area is outside India, and back */
+    const showArea = () => {
+      const abroad = form.elements.area.value === ABROAD;
+      const { phone, pin } = form.elements;
+      $('[data-co-abroad]', form).hidden = !abroad;
+      $('[data-co-country]', form).hidden = !abroad;
+      const words = (input, label, error) => {
+        const box = input.closest('.field');
+        $('label', box).textContent = label;
+        $('.err', box).textContent = error;
+      };
+      words(phone, abroad ? 'WhatsApp number with country code' : 'Phone', abroad ? 'Enter your number with its country code, like +971 50 123 4567.' : 'Enter a 10-digit mobile number.');
+      // some countries have no postal codes, and others use letters
+      words(pin, abroad ? 'Postal code (if any)' : 'PIN code', 'Enter a 6-digit PIN code.');
+      phone.inputMode = abroad ? 'tel' : 'numeric';
+      pin.inputMode = abroad ? 'text' : 'numeric';
+      pin.maxLength = abroad ? 12 : 6;
+      $('[data-co-ship]').textContent = abroad ? 'Confirmed on WhatsApp' : shipText;
+      $('[data-co-total]').textContent = abroad ? `${money(sub)} + shipping` : money(sub + fee);
+      if (!payOnline) return;
+      const [pay, whatsapp] = buttons;
+      pay.hidden = abroad;
+      $('[data-co-paynote]', form).hidden = abroad;
+      whatsapp.classList.toggle('btn--outline', !abroad);
+      whatsapp.innerHTML = abroad ? `${ic('whatsapp')} Send order on WhatsApp` : labels[1];
+    };
+    const setIdle = () => {
+      buttons.forEach((b, i) => {
+        b.disabled = false;
+        b.innerHTML = labels[i];
+      });
+      showArea();
+    };
+    form.elements.area.addEventListener('change', () => {
+      // the rules for these differ in and outside India, so old complaints no longer apply
+      ['phone', 'pin', 'country'].forEach((n) => JO.markField(form.elements[n], false));
+      alertBox.hidden = true;
+      showArea();
+    });
+    /** replaces the form with a message. `title` and `text` are HTML: escape anything inside them */
+    const showScreen = (icon, title, text, actions) => {
+      main.innerHTML = `<div class="wrap"><div class="empty" role="status" style="padding-block:clamp(60px,10vw,120px)"><div class="empty__art">${ic(icon)}</div><h3>${title}</h3><p>${text}</p>${actions ? `<div class="hero__cta" style="justify-content:center">${actions}</div>` : ''}</div></div>`;
+      scrollTo({ top: 0, behavior: 'instant' });
+    };
+    const waButton = (text) => `<a class="btn btn--outline" href="${esc(JO.wa(text))}" target="_blank" rel="noopener">${ic('whatsapp')} Message us</a>`;
     /* the same details sent twice keep one reference, so the server makes only one order */
     let attempt = { body: '', ref: '' };
 
-    const showProblem = (problem) => {
+    /** `quiet` shows the message without moving to it */
+    const showProblem = (problem, quiet) => {
       const why = { sold_out: 'is sold out', gone: 'is no longer available' };
       const items = problem.error === 'ITEMS_UNAVAILABLE' ? problem.details || [] : [];
       // the server doesn't name a jersey that was taken off the website, so its name comes from this page's catalog
@@ -326,29 +421,174 @@
           : ''
       }`;
       alertBox.hidden = false;
-      alertBox.focus();
+      if (!quiet) alertBox.focus();
+    };
+
+    /* ---------- paying online ---------- */
+    const paidScreen = (number, paymentId) => {
+      showScreen(
+        'check',
+        'Payment received',
+        `Thank you! Your order number is <b>${esc(number)}</b>. We’ll send your tracking ID on WhatsApp or email once it ships.${mode.doneNote || ''} Keep the number to check your order on the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page.`,
+        `<a class="btn" href="shop.html">Keep shopping</a>${waButton(`Hi Jersey Orbit! I paid online for order ${number}.${paymentId ? ` Payment ID: ${paymentId}` : ''}`)}`
+      );
+      if (mode.clearCart) {
+        JO.cart.clear();
+        JO.cart.setNote('');
+      }
+    };
+
+    /* "paid" is shown only when the server says so, after asking Razorpay itself */
+    const confirmPayment = async (number, who, reply) => {
+      showScreen('clock', 'Confirming your payment…', 'Please keep this page open.', '');
+      const proof = { ...who, razorpayOrderId: reply.razorpay_order_id, paymentId: reply.razorpay_payment_id, signature: reply.razorpay_signature };
+      let res = null;
+      // no answer is not a "no": ask again a couple of times
+      for (let tries = 0; tries < 3 && !res; tries++) {
+        if (tries) await new Promise((r) => setTimeout(r, 2000 * tries));
+        res = await JO.api('api/payments/verify', proof, 25000);
+      }
+      if (res && res.ok && res.data.paid) return paidScreen(number, reply.razorpay_payment_id);
+      showScreen(
+        'clock',
+        'We’re checking your payment',
+        `<b>Please don’t pay again.</b> Your order number is <b>${esc(number)}</b> and your payment ID is <b>${esc(reply.razorpay_payment_id)}</b>. Check the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page in a few minutes, or send us both on WhatsApp.`,
+        waButton(`Hi Jersey Orbit! Please check my payment. Order ${number}, payment ID ${reply.razorpay_payment_id}.`)
+      );
+    };
+
+    const payNow = async (order, button) => {
+      setBusy(button, 'Saving your order…');
+      const res = await JO.api(mode.endpoint, { clientRef: attempt.ref, ...order });
+      if (!(res && res.ok && res.data.orderNumber)) {
+        setIdle();
+        return showProblem(res && !res.ok ? res.data : { message: 'We couldn’t reach the shop, so nothing was charged. Please try again in a moment.' });
+      }
+      const number = res.data.orderNumber;
+      const who = { clientRef: attempt.ref, phone: order.phone };
+      const unopened = () => {
+        setIdle();
+        showProblem({ message: `We couldn’t open the payment window. Your order ${number} is saved but not paid. Try again, or order on WhatsApp instead.` });
+      };
+      setBusy(button, 'Opening secure payment…');
+      // the server also checks here whether this order has already been paid, so nobody is charged twice
+      const [ready, start] = await Promise.all([loadRazorpay(), JO.api('api/payments/start', who, 25000)]);
+      if (start && !start.ok) {
+        setIdle();
+        return showProblem(start.data);
+      }
+      if (start && start.data.paid) return paidScreen(number, start.data.paymentId);
+      if (!ready || !start) return unopened();
+
+      let finished = false;
+      try {
+        new window.Razorpay({
+          key: start.data.keyId,
+          order_id: start.data.razorpayOrderId,
+          amount: start.data.amount,
+          currency: start.data.currency,
+          name: 'Jersey Orbit',
+          description: `Order ${number}`,
+          prefill: { name: order.name, contact: '+91' + order.phone },
+          theme: { color: '#14295c' },
+          handler: (reply) => {
+            finished = true;
+            confirmPayment(number, who, reply);
+          },
+          modal: {
+            confirm_close: true,
+            ondismiss: () => finished || alertBox.focus(),
+          },
+        }).open();
+      } catch (err) {
+        return unopened();
+      }
+      /* Razorpay's window now covers the page. It does not always say when it closes (its own error
+         screen doesn't), so the form is made usable again now, with the explanation waiting beneath. */
+      setIdle();
+      showProblem({ message: `Your order ${number} is saved but not paid yet. Press “Pay” to try again, or order on WhatsApp instead. If money did leave your account, don’t pay again: press “Pay” to check, or message us.` }, true);
+    };
+
+    /** a new tab for WhatsApp. Call it straight from the customer's click, or the browser blocks it. */
+    const openTab = () => {
+      const tab = window.open('', '_blank');
+      if (tab) tab.opener = null;
+      return tab;
+    };
+
+    /** the screen after the order is handed to WhatsApp. `message` is HTML. */
+    const lastStep = (link, opened, message) => {
+      main.innerHTML = `<div class="wrap"><div class="empty" style="padding-block:clamp(60px,10vw,120px)"><div class="empty__art">${ic('whatsapp')}</div><h3>One last step</h3><p>${message}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${opened ? 'Open WhatsApp again' : 'Open WhatsApp'}</a>${mode.clearCart ? '<button class="btn btn--outline" type="button" data-sent>I’ve sent it — clear my cart</button>' : ''}<a class="btn btn--outline" href="shop.html">Keep shopping</a></div></div></div>`;
+      scrollTo({ top: 0, behavior: 'instant' });
+      const sent = $('[data-sent]');
+      sent && sent.addEventListener('click', () => {
+        JO.cart.clear();
+        JO.cart.setNote('');
+        sent.remove();
+        JO.toast('Cart cleared');
+      });
+    };
+
+    /* Outside India: the order goes to WhatsApp only. It is not saved on the server, and no payment is
+       started here: shipping and payment are both settled in the chat. */
+    const sendAbroad = (v, phone) => {
+      const text = [
+        'Hi Jersey Orbit! I would like to order, with delivery outside India:',
+        '',
+        ...mode.messageLines(v),
+        '',
+        `Subtotal: ${money(sub)}`,
+        'International shipping: please confirm',
+        'Please send me the total and how to pay.',
+        mode.abroadQuestion || null,
+        '',
+        `Name: ${v('name')}`,
+        `Phone: ${phone}`,
+        `Address: ${v('address')}`,
+        `Town/City: ${v('city')}`,
+        v('pin') ? `Postal code: ${v('pin')}` : null,
+        `Country: ${v('country')}`,
+        v('note') ? `Note: ${v('note')}` : null,
+      ].filter((line) => line !== null).join('\n');
+      const link = JO.wa(text, CFG.contact.internationalWhatsapp);
+      const tab = openTab();
+      if (tab) tab.location.replace(link);
+      lastStep(link, !!tab, 'Press <b>Send</b> in WhatsApp. We’ll reply there with the shipping cost and how to pay. Your order isn’t placed until you send that message.');
     };
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (submit.disabled) return;
+      if (buttons[0].disabled) return;
+      // pressing Enter counts as the first button
+      const button = buttons.includes(e.submitter) ? e.submitter : buttons[0];
       const v = (n) => form.elements[n].value.trim();
-      const phone = JO.normPhone(v('phone'));
-      const bad = { ...mode.check(v), name: !v('name'), phone: !/^[6-9]\d{9}$/.test(phone), address: !v('address'), city: !v('city'), pin: !/^[1-9]\d{5}$/.test(v('pin')), area: !AREAS[v('area')] };
+      // checked before anything else: outside India, every way of submitting ends on WhatsApp
+      const abroad = v('area') === ABROAD;
+      const phone = abroad ? v('phone').replace(/[\s().-]/g, '') : JO.normPhone(v('phone'));
+      const bad = {
+        ...mode.check(v),
+        name: !v('name'),
+        phone: !(abroad ? /^\+?\d{7,15}$/ : /^[6-9]\d{9}$/).test(phone),
+        address: !v('address'),
+        city: !v('city'),
+        pin: !abroad && !/^[1-9]\d{5}$/.test(v('pin')),
+        area: !abroad && !AREAS[v('area')],
+        country: abroad && !v('country'),
+      };
       Object.entries(bad).forEach(([n, isBad]) => JO.markField(form.elements[n], isBad));
       const first = Object.keys(bad).find((n) => bad[n]);
       if (first) return form.elements[first].focus();
+      if (abroad) return sendAbroad(v, phone);
       const areaName = AREAS[v('area')];
+      const online = button.hasAttribute('data-pay');
 
       // open the tab now, while this still counts as the customer's click, or the browser blocks it
-      const tab = window.open('', '_blank');
+      const tab = online ? null : openTab();
       if (tab) {
-        tab.opener = null;
         tab.document.title = 'Opening WhatsApp…';
         tab.document.body.textContent = 'Saving your order…';
       }
-      submit.disabled = true;
-      submit.textContent = 'Saving your order…';
+      setBusy(button, 'Saving your order…');
       alertBox.hidden = true;
 
       const order = {
@@ -364,9 +604,9 @@
       };
       const body = JSON.stringify(order);
       if (body !== attempt.body) attempt = { body, ref: JO.uuid() };
+      if (online) return payNow(order, button);
       const res = await JO.api(mode.endpoint, { clientRef: attempt.ref, ...order });
-      submit.disabled = false;
-      submit.innerHTML = submitHtml;
+      setIdle();
 
       // the server looked at the order and said no (sold out, price changed…): don't send it.
       // The wildcard is only ever sent once the server has held a place for it.
@@ -400,15 +640,7 @@
       const message = saved
         ? `Your order number is <b>${esc(saved.orderNumber)}</b>. Press <b>Send</b> in WhatsApp. We confirm your order after we get that message.${mode.doneNote || ''} Keep the number to check your order on the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page.`
         : 'Press <b>Send</b> in WhatsApp. Your order isn’t placed until you send that message.';
-      main.innerHTML = `<div class="wrap"><div class="empty" style="padding-block:clamp(60px,10vw,120px)"><div class="empty__art">${ic('whatsapp')}</div><h3>One last step</h3><p>${message}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${opened ? 'Open WhatsApp again' : 'Open WhatsApp'}</a>${mode.clearCart ? '<button class="btn btn--outline" type="button" data-sent>I’ve sent it — clear my cart</button>' : ''}<a class="btn btn--outline" href="shop.html">Keep shopping</a></div></div></div>`;
-      scrollTo({ top: 0, behavior: 'instant' });
-      const sent = $('[data-sent]');
-      sent && sent.addEventListener('click', () => {
-        JO.cart.clear();
-        JO.cart.setNote('');
-        sent.remove();
-        JO.toast('Cart cleared');
-      });
+      lastStep(link, opened, message);
     });
   };
 

@@ -11,45 +11,28 @@
   const main = $('#main');
 
   /* ---------- hero ---------- */
-  const TINTS = ['#eaffd0', '#ffe3f3', '#dfe8ff'];
-  // slides saved in the admin panel, or the ones in config.js
-  const heroSlides = (JO.data.hero || CFG.hero)
-    .map((h) => {
-      const picks = JO.heroPhotos(h).filter(Boolean);
-      return picks.length ? { h, picks } : null;
-    })
-    .filter(Boolean);
-
+  // what the admin panel saved, or the one picture in config.js. More than one picture makes a slideshow.
+  const pictures = (JO.data.hero && JO.data.hero.pictures) || [CFG.hero];
+  const sliding = pictures.length > 1;
+  const heroPicture = (picture, i) => {
+    const photo = picture.image;
+    return `<a class="hero__banner" href="${JO.url.shop(picture.collection)}"${sliding && i ? ' tabindex="-1"' : ''}>
+        <img src="${esc(photo.l)}" srcset="${esc(photo.s)} ${Math.min(768, photo.w)}w, ${esc(photo.l)} ${Math.min(1920, photo.w)}w" sizes="(min-width: 1320px) 1290px, 100vw" width="${Number(photo.w)}" height="${Number(photo.h)}" alt="${esc(picture.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">
+      </a>`;
+  };
+  const slideshowHtml = () => `
+      <div class="hero__stage">${pictures
+        .map((picture, i) => `<div class="hero__slide${i ? '' : ' is-active'}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${pictures.length}"${i ? ' aria-hidden="true"' : ''}>${heroPicture(picture, i)}</div>`)
+        .join('')}</div>
+      <div class="hero__ui">
+        <button class="hero__arrow" type="button" data-hero="-1" aria-label="Previous picture">${ic('chevL')}</button>
+        <div class="hero__dots" role="group" aria-label="Choose picture">${pictures.map((picture, i) => `<button class="hero__dot${i ? '' : ' is-active'}" type="button" aria-label="Picture ${i + 1}" aria-current="${!i}" data-dot="${i}"></button>`).join('')}</div>
+        <button class="hero__arrow" type="button" data-hero="1" aria-label="Next picture">${ic('chevR')}</button>
+      </div>`;
   const heroHtml = `
-    <section class="hero" aria-roledescription="carousel" aria-label="Featured collections">
-      ${heroSlides.map((s, i) => `<div class="hero__bg${i === 0 ? ' is-active' : ''}" style="--bg:${TINTS[i % TINTS.length]}"></div>`).join('')}
-      <div class="hero__slides">
-        ${heroSlides
-          .map(
-            (s, i) => `
-          <article class="hero__slide${i === 0 ? ' is-active' : ''}" aria-roledescription="slide" aria-label="${i + 1} of ${heroSlides.length}" ${i ? 'aria-hidden="true"' : ''}>
-            <div class="hero__copy">
-              <p class="eyebrow">${esc(s.h.eyebrow)}</p>
-              ${i === 0 ? '<h1>' : '<h2 class="h1like" style="font-size:clamp(44px,7vw,108px);text-transform:uppercase;line-height:.96;margin-bottom:18px">'}${esc(s.h.title).replace(/ (\S+)$/, '&nbsp;$1')}${i === 0 ? '</h1>' : '</h2>'}
-              <p>${esc(s.h.text)}</p>
-              <div class="hero__cta"><a class="btn" href="${JO.url.shop(s.h.key)}">${esc(s.h.cta)} ${ic('arrow')}</a><a class="btn btn--outline" href="shop.html">All jerseys</a></div>
-            </div>
-            <div class="hero__media">
-              ${s.picks.map((pick) => `<a class="hero__img" href="${esc(pick.href)}" tabindex="${i ? -1 : 0}" aria-label="${esc(pick.alt)}">${JO.imgTag(pick.img, { widths: [360, 540, 760], sizes: '(min-width:900px) 27vw, 33vw', alt: pick.alt, eager: i === 0 })}</a>`).join('')}
-            </div>
-          </article>`
-          )
-          .join('')}
-      </div>
-      ${
-        heroSlides.length > 1
-          ? `<div class="hero__ui">
-        <button class="hero__arrow" type="button" data-hero="-1" aria-label="Previous slide">${ic('chevL')}</button>
-        <div class="hero__dots" role="group" aria-label="Choose slide">${heroSlides.map((s, i) => `<button class="hero__dot${i === 0 ? ' is-active' : ''}" type="button" aria-label="Slide ${i + 1}" aria-current="${i === 0}" data-dot="${i}"></button>`).join('')}</div>
-        <button class="hero__arrow" type="button" data-hero="1" aria-label="Next slide">${ic('chevR')}</button>
-      </div>`
-          : ''
-      }
+    <section class="hero${sliding ? ' hero--slides' : ''}" aria-label="Featured"${sliding ? ' aria-roledescription="carousel"' : ''}>
+      <h1 class="sr-only">Jersey Orbit: your world of football</h1>
+      ${sliding ? slideshowHtml() : heroPicture(pictures[0], 0)}
     </section>`;
 
   /* ---------- category tiles ---------- */
@@ -132,7 +115,7 @@
       <div class="wrap"><div class="usps">
         <div class="usp" data-reveal style="--i:0"><div class="usp__ic">${ic('sparkle')}</div><h3>Premium quality</h3><p>Dot-knit fabric and detailed stitching — made to look as good in the street as on the pitch.</p></div>
         <div class="usp" data-reveal style="--i:1"><div class="usp__ic">${ic('truck')}</div><h3>Fast delivery</h3><p>Kerala in 2–5 days, rest of India in 5–9 days. Dispatched within 24 hours.</p></div>
-        <div class="usp" data-reveal style="--i:2"><div class="usp__ic">${ic('bag')}</div><h3>Easy ordering</h3><p>Pick your jerseys, add your address and send the order to us on WhatsApp.</p></div>
+        <div class="usp" data-reveal style="--i:2"><div class="usp__ic">${ic('bag')}</div><h3>Easy ordering</h3><p>${JO.data.payOnline ? 'Pick your jerseys, add your address, then pay online or order on WhatsApp.' : 'Pick your jerseys, add your address and send the order to us on WhatsApp.'}</p></div>
         <div class="usp" data-reveal style="--i:3"><div class="usp__ic">${ic('whatsapp')}</div><h3>Real human support</h3><p>Questions about size or stock? Chat with us on WhatsApp — we’re happy to help.</p></div>
       </div></div>
     </section>`;
@@ -198,12 +181,12 @@
     });
   } else if (wildBtn) wildBtn.addEventListener('click', () => JO.toast(`${W.name} ordering opens soon`, 'sparkle'));
 
-  /* ---------- hero behaviour ---------- */
-  const hero = $('.hero');
-  if (hero && heroSlides.length > 1) {
+  /* ---------- hero slideshow ---------- */
+  const hero = $('.hero--slides');
+  if (hero) {
     const slides = $$('.hero__slide', hero),
-      bgs = $$('.hero__bg', hero),
       dots = $$('.hero__dot', hero);
+    // for people who ask for less motion, it only moves when they press something
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let cur = 0;
     const go = (i) => {
@@ -212,8 +195,7 @@
         const on = k === cur;
         s.classList.toggle('is-active', on);
         s.setAttribute('aria-hidden', String(!on));
-        $$('a', s).forEach((a) => (a.tabIndex = on ? 0 : -1));
-        bgs[k].classList.toggle('is-active', on);
+        $('a', s).tabIndex = on ? 0 : -1;
       });
       dots.forEach((d, k) => {
         d.classList.remove('is-active');
@@ -222,8 +204,8 @@
         d.setAttribute('aria-current', String(k === cur));
       });
     };
+    // the active dot filling up is the timer, so pausing the animation pauses the slideshow
     if (!reduced) hero.addEventListener('animationend', (e) => e.target.classList.contains('hero__dot') && e.target.classList.contains('is-active') && go(cur + 1));
-    else dots.forEach((d) => d.classList.remove('is-active'));
     hero.addEventListener('click', (e) => {
       const a = e.target.closest('[data-hero]'),
         d = e.target.closest('[data-dot]');
@@ -247,6 +229,5 @@
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
       x0 = null;
     }, { passive: true });
-    go(0);
   }
 })();

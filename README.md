@@ -1,6 +1,6 @@
 # JERSEYORBIT
 
-The Jersey Orbit shop: a plain HTML, CSS and JavaScript storefront with no build step, and a backend in [`server/`](server/) that adds saved orders, order tracking, stock and an admin panel.
+The Jersey Orbit shop: a plain HTML, CSS and JavaScript storefront with no build step, and a backend in [`server/`](server/) that adds saved orders, online payment, order tracking, stock and an admin panel.
 
 | Part | Built with |
 | --- | --- |
@@ -36,18 +36,18 @@ There is no default admin account. Run `npm run admin:create` again to reset a p
 | Screen | What you can do |
 | --- | --- |
 | **Dashboard** | See what needs doing (refunds due, late dispatch, unpaid or waiting orders), latest orders, wildcard places, stock, and sales over 7, 30 or 90 days with charts, top jerseys, sizes and delivery areas. |
-| **Storefront** | Change the home page slideshow (photos, texts, order, visibility) and the thumbnail of every catalog category. Upload a photo, pick one from a product, or leave it automatic. |
+| **Storefront** | Upload a new home page banner, describe it and choose what it opens, or go back to the website’s own. Switch **Slideshow** on or off, and add, reorder or remove up to 6 pictures. With it off, only the first shows and the rest are kept. Change the thumbnail of every catalog category: upload a photo, pick one from a product, or leave it automatic. |
 | **Wildcard** | Take orders, show “coming soon” or hide it. Set the price, places per day, and which jerseys can be picked (owner only). |
 | **Products** | Search, filter (on website, hidden, sold out, low stock), sort. Add a jersey with its photos and publish it in one step. Change its name, details, sizes, prices, stock, photos, collections and web address. Duplicate it, move it in the "Featured" order, or delete it. |
 | **Bulk changes** | Select several products to show or hide them, set a price, take a percentage off, end a sale, mark sold out or back on sale, add to or remove from a collection, move to the top, or delete. |
 | **Collections** | Add your own categories. Each one appears in the shop menu once it has a product on the website. The built-in ones are named in `config.js`. |
-| **Orders** | Confirm, pack, ship and cancel, record payment, and message the customer on WhatsApp. |
+| **Orders** | Confirm, pack, ship and cancel, record payment, check an online payment with Razorpay, and message the customer on WhatsApp. |
 | **Activity** | Who changed what, and when. |
 | **Account** | Change your password, or sign out your other devices. |
 
 ### The Orbit Wildcard
 
-It stays “coming soon” until an owner sets a price and opens it. The server picks a random jersey in the buyer's size, at most the set number a day and one per phone number. The buyer never sees which jersey it is. The website takes no payment, so a fake order can hold a place until you cancel it. Details: [`specs/storefront_wildcard_dashboard_design.md`](specs/storefront_wildcard_dashboard_design.md).
+It stays “coming soon” until an owner sets a price and opens it. The server picks a random jersey in the buyer's size, at most the set number a day and one per phone number. The buyer never sees which jersey it is. A place is held as soon as the order is placed, paid or not, so a fake order can hold one until you cancel it. Details: [`specs/storefront_wildcard_dashboard_design.md`](specs/storefront_wildcard_dashboard_design.md).
 
 ## Admins and roles
 
@@ -71,21 +71,64 @@ The first account is the owner. Later ones are staff unless you choose otherwise
 python -m http.server 8123 --bind 127.0.0.1
 ```
 
-Then open <http://localhost:8123/index.html>. Without the backend the catalog comes from `assets/js/data.js`, and orders go out on WhatsApp without being saved. Keep `--bind 127.0.0.1`: without it, other devices on your network could read files in this folder, including `server/.env`.
+Then open <http://localhost:8123/index.html>. Without the backend the catalog comes from `assets/js/data.js`, there is no online payment, and orders go out on WhatsApp without being saved. Keep `--bind 127.0.0.1`: without it, other devices on your network could read files in this folder, including `server/.env`.
 
 ## How ordering works
 
 1. The customer adds jerseys to the cart and enters delivery details on `checkout.html`.
 2. The backend works out the total, saves the order and gives it a number such as `JO-1001`.
-3. WhatsApp opens with the order and its number. The website takes no payment.
-4. In the admin panel, check the payment, mark the order **Paid** and press **Confirm order**.
+3. The customer **pays online** (when Razorpay is set up) or sends the order on **WhatsApp**.
+4. An online payment marks the order **Paid** by itself. For any other payment, check it and mark the order **Paid** yourself. Then press **Confirm order**.
 5. Move it on to **Packed**, **Shipped** (add the courier and tracking ID) and **Delivered**. Each order has a **WhatsApp customer** button with an update already written.
 
 The customer can check progress on the Order Tracking page with the order number and phone number.
 
-**Trust the admin panel, not the WhatsApp text.** A customer can edit the message before sending it. The saved order holds the real items and total. A message with no order number means the backend could not be reached, so check its prices by hand.
+### Delivery outside India
+
+When a customer chooses **Outside India** at checkout, online payment is hidden and the order goes to WhatsApp only, on the number set as `internationalWhatsapp` in `config.js` (the FAQ answer spells the number out too). You confirm the shipping cost and take the payment in that chat. Razorpay is never used.
+
+These orders have no order number, are **not saved in the admin panel**, take no stock and can't be tracked on the website. The server only accepts Indian addresses, phone numbers and PIN codes. For the Orbit Wildcard, the message asks whether one is available: no place is held, and it doesn't count towards the daily limit.
+
+**Trust the admin panel, not the WhatsApp text.** A customer can edit the message before sending it. The saved order holds the real items and total. A message with no order number is for delivery outside India, or the backend could not be reached, so check its prices by hand.
 
 If the backend refuses an order (a size sold out, or the price changed), the customer is told why and no message is sent.
+
+## Online payments (Razorpay)
+
+Payments need the backend, because the key secret must stay on a server. A static host, including the current Vercel site, shows no payment button.
+
+Put the keys in `server/.env` (or your host's settings) and restart. The start-up log says whether payments are on, and whether the keys are live.
+
+```sh
+RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxx      # rzp_live_... takes real money
+RAZORPAY_KEY_SECRET=...
+RAZORPAY_WEBHOOK_SECRET=...                # see below
+```
+
+Use **test keys** on your own computer. They run the whole payment with Razorpay's test cards and UPI, and take no money.
+
+### Before real customers pay
+
+1. In the Razorpay dashboard, add your shop's web address under **Account & Settings** (website and app details). Live keys may be refused on an address that isn't registered.
+2. Add a webhook at `https://YOUR-SHOP/api/payments/webhook` with the events `payment.authorized`, `payment.captured`, `order.paid` and `refund.processed`. Give it a new random secret, not the key secret, and put the same value in `RAZORPAY_WEBHOOK_SECRET`. It records payments even when a customer closes the page straight after paying.
+3. Turn on two-step sign-in for the Razorpay account.
+4. Make one small real payment, check it shows as Paid in the admin panel, then refund it.
+
+### How payments are protected
+
+- The **amount** comes from the saved order in the database. The payment addresses accept no amount from the browser.
+- An order becomes **Paid** only after this server asks Razorpay about the payment, and the amount, currency and Razorpay order all match. A browser or webhook only says which payment to ask about.
+- The browser's proof is checked with the key secret against the Razorpay order saved here, so proof for one order cannot pay for another. Webhooks are checked with the webhook secret before they are read.
+- Repeated and out-of-order messages count once. An old message cannot turn a refunded order back into a paid one.
+- Pressing **Pay** again first asks Razorpay whether the order is already paid.
+- Card, UPI and bank details go to Razorpay only. The database keeps Razorpay's reference numbers. Razorpay gets the order number and amount from the server, and the customer's name and phone number to pre-fill its payment window.
+- Only `checkout.html` may load Razorpay's code. Every other page keeps the stricter rules. Razorpay's script cannot be pinned to a fixed version, so that page trusts Razorpay.
+- A payment confirmed by Razorpay cannot be marked unpaid by hand. The order screen says when an order was only marked paid by hand, so a customer's screenshot is never the proof.
+- Second payments and wrong amounts are flagged on the order and in **Activity > Payments**.
+
+Send **refunds** from the Razorpay dashboard. With the webhook set up, the order then shows **Refunded**. Without it, open the order and press **Check with Razorpay**.
+
+A paid order still waits for **Confirm order**, and stock is taken then. If two people pay for the last jersey, one of them needs a refund.
 
 ## Stock
 
@@ -136,7 +179,8 @@ The backend serves the shop and the API together, so it needs a host that runs N
 5. Give the app a **persistent disk** and point `UPLOAD_DIR` at it. Otherwise uploaded photos disappear on the next deploy. Back up that folder too.
 6. Use HTTPS. In production the admin cannot stay signed in without it.
 7. With `DATABASE_URL` set to the live database, run `npm run db:setup` and `npm run admin:create` once. New database changes are applied automatically when the server starts.
-8. Recommended: run `npm run db:app-role`. Put the connection it prints in `DATABASE_URL`, and the one you used before in `DATABASE_OWNER_URL`. The website then cannot create admins, change roles, delete orders or edit the activity log. After this, apply new database changes with `npm run db:migrate`. For the strongest separation, keep `DATABASE_OWNER_URL` only where you run those commands, not in the running website's settings.
+8. For online payment, set the three `RAZORPAY_` values and follow [Online payments](#online-payments-razorpay).
+9. Recommended: run `npm run db:app-role`. Put the connection it prints in `DATABASE_URL`, and the one you used before in `DATABASE_OWNER_URL`. The website then cannot create admins, change roles, delete orders or edit the activity log. After this, apply new database changes with `npm run db:migrate`. For the strongest separation, keep `DATABASE_OWNER_URL` only where you run those commands, not in the running website's settings.
 
 Run one copy of the app. Rate limits are counted in its memory, and uploads are on its disk.
 

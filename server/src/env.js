@@ -27,6 +27,26 @@ function readUploadDir(raw) {
   return dir;
 }
 
+/* Online payments are on only when both Razorpay keys are set. A half or muddled setup stops the server
+   with a reason, rather than quietly taking orders without payment. The messages never show a value. */
+function readRazorpay(env) {
+  const keyId = (env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
+  const webhookSecret = (env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  if (!keyId && !keySecret) {
+    if (webhookSecret) throw new Error('RAZORPAY_WEBHOOK_SECRET is set, but RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are not.');
+    return null;
+  }
+  if (!keyId || !keySecret) throw new Error('Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither.');
+  if (!/^rzp_(live|test)_[A-Za-z0-9]{10,}$/.test(keyId)) {
+    throw new Error('RAZORPAY_KEY_ID should start with rzp_live_ or rzp_test_. Check that the key and the secret are not swapped.');
+  }
+  if (webhookSecret && (webhookSecret === keySecret || webhookSecret.length < 16)) {
+    throw new Error('RAZORPAY_WEBHOOK_SECRET must be a secret of its own, at least 16 characters long, and not the key secret.');
+  }
+  return { keyId, keySecret, webhookSecret };
+}
+
 export function loadEnv(env = process.env) {
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Copy server/.env.example to server/.env.');
   // Live mode unless clearly told otherwise: a live server that forgets NODE_ENV must still be safe.
@@ -45,5 +65,6 @@ export function loadEnv(env = process.env) {
     host: env.HOST || '127.0.0.1',
     trustProxy: readTrustProxy(env.TRUST_PROXY),
     uploadDir: readUploadDir(env.UPLOAD_DIR),
+    razorpay: readRazorpay(env),
   };
 }

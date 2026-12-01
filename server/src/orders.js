@@ -190,6 +190,7 @@ export async function trackOrder(db, { orderNumber, phone }) {
   return {
     orderNumber: order.order_number,
     status: order.status,
+    payment: order.payment_status, // so someone who paid online can see that it arrived
     placedAt: order.created_at,
     courier: shipped ? order.courier : '',
     trackingId: shipped ? order.tracking_id : '',
@@ -289,6 +290,18 @@ export async function getOrder(q, id) {
     nextStatuses: TRANSITIONS[o.status],
     canRepick: o.wildcard_date !== null && o.status === 'pending' && o.erased_at === null,
     eraseBlocked: paymentUnsettled(o.status, o.payment_status),
+    // `id` is only ever set from Razorpay's own answer, so it tells a real payment from one marked by hand
+    online: {
+      started: o.razorpay_order_id !== null,
+      orderId: o.razorpay_order_id,
+      id: o.razorpay_payment_id,
+      method: o.payment_method,
+      paidAt: o.paid_online_at,
+      refunded: rupees(o.refunded_paise),
+      alerts: (
+        await q.query("SELECT summary FROM audit_log WHERE target = $1 AND action IN ('payment.mismatch', 'payment.extra') ORDER BY id", [`order:${o.order_number}`])
+      ).rows.map((r) => r.summary),
+    },
   };
 }
 
@@ -362,6 +375,9 @@ export async function updateOrder(db, id, changes, by) {
     if (!order) throw notFound('Order');
     // after erasing, nothing may write customer details back onto the order
     if (order.erased_at) throw new AppError(409, 'ORDER_ERASED', 'This order’s customer details were erased, so it can no longer be changed.');
+    if (changes.paymentStatus === 'unpaid' && order.razorpay_payment_id) {
+      throw new AppError(409, 'PAID_ONLINE', 'Razorpay confirmed this payment, so it can’t be marked unpaid. If you sent the money back, choose Refunded.');
+    }
 
     const sets = [];
     const params = [id];
