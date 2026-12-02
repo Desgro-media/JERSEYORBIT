@@ -40,7 +40,7 @@ function readRazorpay(env) {
   }
   if (!keyId || !keySecret) throw new Error('Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither.');
   if (!/^rzp_(live|test)_[A-Za-z0-9]{10,}$/.test(keyId)) {
-    throw new Error('RAZORPAY_KEY_ID should start with rzp_live_ or rzp_test_. Check that the key and the secret are not swapped.');
+    throw new Error('RAZORPAY_KEY_ID should be only the key id, starting with rzp_live_ or rzp_test_, with no quotes or other text around it. Check that the key and the secret are not swapped.');
   }
   if (webhookSecret && (webhookSecret === keySecret || webhookSecret.length < 16)) {
     throw new Error('RAZORPAY_WEBHOOK_SECRET must be a secret of its own, at least 16 characters long, and not the key secret.');
