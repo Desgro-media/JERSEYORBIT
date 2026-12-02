@@ -2,7 +2,7 @@
    Never put passwords, session tokens or customer details in an entry. */
 
 const PAGE_SIZE = 50;
-export const AUDIT_AREAS = ['auth', 'product', 'photo', 'collection', 'order', 'payment', 'storefront', 'wildcard', 'admin'];
+export const AUDIT_AREAS = ['auth', 'product', 'photo', 'collection', 'order', 'payment', 'storefront', 'wildcard', 'policy', 'admin'];
 
 const short = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 

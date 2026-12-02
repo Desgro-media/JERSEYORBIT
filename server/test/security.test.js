@@ -209,7 +209,7 @@ describe('who may do what (privilege escalation)', () => {
     const owned = adminRoutes().filter((r) => r.config.owner && r.method !== 'HEAD');
     assert.deepEqual(
       owned.map((r) => `${r.method} ${r.url}`).sort(),
-      ['DELETE /api/admin/collections/:key', 'DELETE /api/admin/products/:id', 'GET /api/admin/audit', 'POST /api/admin/orders/:id/erase', 'PUT /api/admin/wildcard']
+      ['DELETE /api/admin/collections/:key', 'DELETE /api/admin/products/:id', 'GET /api/admin/audit', 'POST /api/admin/orders/:id/erase', 'POST /api/admin/policies/:key/restore', 'PUT /api/admin/policies/:key', 'PUT /api/admin/wildcard']
     );
     for (const route of owned) {
       const res = await as(route.method, address(route.url).replace('/api/admin', ''));
@@ -650,7 +650,7 @@ describe('the live shop on Vercel (clickjacking, CSP headers, what is published)
   test('the function gets the files it reads, and only the files it needs are uploaded', async () => {
     const { functions } = await vercel();
     const { includeFiles } = functions['api/index.mjs'];
-    for (const wanted of ['server/admin/**', 'assets/js/config.js', 'assets/js/core.js', 'checkout.html', '404.html']) assert.ok(includeFiles.includes(wanted), wanted);
+    for (const wanted of ['server/admin/**', 'assets/js/config.js', 'assets/js/core.js', 'assets/js/policies.js', 'checkout.html', '404.html']) assert.ok(includeFiles.includes(wanted), wanted);
     const rules = (await fs.readFile(path.join(ROOT, '.vercelignore'), 'utf8')).split(/\r?\n/).filter((l) => l && !l.startsWith('#'));
     assert.deepEqual(rules, ['/*', '!/api', '!/assets', '!/*.html', '!/server', '!/tools', '!/vercel.json', '/server/test', '/server/.env*', '/server/uploads', '/tools/*', '!/tools/build-public.mjs', '!/tools/vercel-build.mjs']);
   });

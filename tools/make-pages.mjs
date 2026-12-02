@@ -18,7 +18,7 @@ const pages = {
   faq: ['FAQ — Jersey Orbit', 'Answers about delivery, shipping charges, tracking, returns and sizes.'],
   track: ['Order tracking — Jersey Orbit', 'Track your Jersey Orbit order — we share a tracking ID on WhatsApp or email once it ships.'],
   reviews: ['Customer reviews — Jersey Orbit', 'What football fans say about Jersey Orbit.'],
-  policies: ['Policies — Jersey Orbit', 'Shipping and return & refund policies.'],
+  policies: ['Policies — Jersey Orbit', 'Shipping, return & refund, privacy and terms of service of Jersey Orbit.'],
   '404': ['Page not found — Jersey Orbit', 'This page could not be found.'],
 };
 
@@ -29,6 +29,9 @@ const CSP = "default-src 'self'; script-src-attr 'none'; style-src 'self' 'unsaf
 // checkout.html alone also lets Razorpay's payment window run (the same additions as RAZORPAY_SOURCES in
 // headers.js). A server or static host that sends the stricter header still wins: both policies apply.
 const CHECKOUT_CSP = "default-src 'self'; script-src 'self' https://checkout.razorpay.com https://cdn.razorpay.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://lumberjack-metrics.razorpay.com; object-src 'none'; frame-src https://api.razorpay.com https://checkout.razorpay.com; base-uri 'self'; form-action 'self' https://api.razorpay.com";
+
+// the policies page alone also loads the original policy texts and the code that shows them
+const POLICY_SCRIPTS = '<script defer src="assets/js/policy-text.js"></script>\n<script defer src="assets/js/policies.js"></script>\n';
 
 const tpl = (key, title, desc) => `<!doctype html>
 <html lang="en">
@@ -46,8 +49,7 @@ const tpl = (key, title, desc) => `<!doctype html>
 <link rel="stylesheet" href="assets/css/main.css">
 <script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/data.js"></script>
-<script defer src="assets/js/content.js"></script>
-<script defer src="assets/js/core.js"></script>
+${key === 'policies' ? POLICY_SCRIPTS : ''}<script defer src="assets/js/core.js"></script>
 <script defer src="assets/js/ui.js"></script>
 <script defer src="assets/js/pages.js"></script>
 </head>

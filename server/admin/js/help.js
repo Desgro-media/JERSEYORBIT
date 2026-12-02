@@ -42,6 +42,7 @@ export const HELP = {
   'products-list': 'Under each name: how many sizes can be bought, and your total stock where you count it. “Hidden”: not in the shop. “Sold out”: no size can be bought. “Low stock”: a counted size has 2 or fewer. Arrows, when shown, change the shop’s “Featured” order.',
   'collections-list': 'The shop’s categories. Each shows how many jerseys are in it, and how many of those customers can see.',
   'activity-log': 'What was done or tried, by whom and when. “From” is the internet (IP) address used. Yellow rows are failed attempts or refused actions.',
+  policies: 'The Shipping, Return & Refund, Privacy and Terms pages that customers can open from the shop’s footer. Each starts as the original text; once you save a change, customers see your text.',
   'wildcard-today': 'How many of today’s surprise-jersey places are taken. The bar fills as they go. A new day starts at midnight, India time.',
   'wildcard-pool': 'For each size, how many different jerseys the wildcard could pick right now: in the shop, in stock and in the group you chose.',
   'wildcard-orders': 'Today’s surprise orders and the jersey picked for each. Customers can’t see which jersey it is.',
