@@ -2,10 +2,14 @@
    gives, and the app starting once per copy. Vercel and Blob are replaced by stand-ins. */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { buildApp } from '../src/app.js';
+import { ROOT } from '../src/env.js';
 import { createDb } from '../src/db.js';
 import { setUpAppRole } from '../src/db-roles.js';
 import { loadEnv } from '../src/env.js';
@@ -358,6 +362,7 @@ describe('the app as a Vercel function', () => {
     assert.deepEqual(JSON.parse(res.body).error, 'SERVER_ERROR');
     assert.doesNotMatch(res.body, /DATABASE|env/i);
     assert.ok(written.some(([k, v]) => k === 'cache-control' && v === 'no-store'));
+    assert.ok(written.some(([k, v]) => k === 'x-shop-stage' && v === 'start'), 'the answer says which step failed');
     assert.equal(typeof handler, 'function');
   });
 
@@ -375,5 +380,14 @@ describe('the app as a Vercel function', () => {
     assert.equal(kept.length, 2);
     assert.ok(kept.every((p) => typeof p.then === 'function'));
     await Promise.all(kept);
+  });
+});
+
+describe('how Vercel loads code', () => {
+  test('the app loads and answers with require() of ES modules switched off, as in Vercel’s runtime', async () => {
+    const script = path.join(ROOT, 'server', 'test', 'scripts', 'load-like-vercel.mjs');
+    const run = promisify(execFile)(process.execPath, ['--no-experimental-require-module', script], { cwd: path.join(ROOT, 'server'), env: { PATH: process.env.PATH } });
+    const { stdout } = await run.catch((err) => assert.fail(`it could not load: ${String(err.stderr || err.message).slice(0, 600)}`));
+    assert.match(stdout, /loaded like vercel: ok/);
   });
 });

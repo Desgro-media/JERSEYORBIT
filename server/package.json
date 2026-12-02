@@ -36,6 +36,9 @@
     "sharp": "^0.35.5"
   },
   "overrides": {
-    "@vercel/oidc": "5.0.0"
+    "@vercel/oidc": "5.0.0",
+    "@fastify/static": {
+      "content-disposition": "2.0.1"
+    }
   }
 }
