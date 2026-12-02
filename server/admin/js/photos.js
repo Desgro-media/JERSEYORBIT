@@ -8,6 +8,39 @@ const DRAG = 'text/x-jo-photo';
 /** why a chosen file cannot be uploaded, or null. The server checks again, by opening the image. */
 export const photoProblem = (file) => (!TYPES.includes(file.type) ? 'is not a JPG, PNG or WebP image' : file.size > 10 * 1024 * 1024 ? 'is larger than 10 MB' : null);
 
+/* Vercel refuses any request over 4.5 MB before the shop sees it, but a phone photo is often 5 to 10 MB. So a big
+   photo is made smaller here, in the browser, first: at most 2600 pixels on its longest side, which is more than
+   the shop ever shows (the banner is 1920 wide). Smaller photos go up untouched. If the browser cannot do it,
+   the original goes up and the server says if it is too big. */
+const SEND_LIMIT = 3.5 * 1024 * 1024;
+const LONGEST_SIDE = 2600;
+
+export async function shrinkForUpload(file) {
+  if (file.size <= SEND_LIMIT) return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff'; // a JPEG has no see-through parts
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    let smallest = null;
+    for (const quality of [0.9, 0.8, 0.7, 0.6]) {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob && (!smallest || blob.size < smallest.size)) smallest = blob;
+      if (blob && blob.size <= SEND_LIMIT) break;
+    }
+    if (smallest && smallest.size < file.size) return new File([smallest], `${file.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    /* an image this browser cannot open: send it as it is */
+  }
+  return file;
+}
+
 export const dropHtml = `<label class="dropzone" data-drop>
   <b>Add photos</b>
   <span class="small muted">Drop them here or choose files. JPG, PNG or WebP, up to 10 MB each, ${MAX_PHOTOS} at most.</span>

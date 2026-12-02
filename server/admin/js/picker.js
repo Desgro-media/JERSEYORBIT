@@ -1,6 +1,6 @@
 /* Choosing a photo: from the catalog in a pop-up, or uploaded from the computer. */
 import { $, api, esc, photoSrc, toast } from './lib.js';
-import { photoProblem } from './photos.js';
+import { photoProblem, shrinkForUpload } from './photos.js';
 
 /** resolves to { id, small, title } for the chosen product photo, or null if the pop-up is closed */
 export function pickProductPhoto() {
@@ -80,8 +80,8 @@ export function uploadSitePhoto(onStart, path = '/site-images') {
       if (problem) return reject(new Error(`${file.name} ${problem}.`));
       onStart?.();
       const data = new FormData();
-      data.append('photo', file);
       try {
+        data.append('photo', await shrinkForUpload(file));
         resolve(await api('POST', path, data));
       } catch (err) {
         reject(err);

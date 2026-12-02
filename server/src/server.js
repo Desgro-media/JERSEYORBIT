@@ -31,6 +31,9 @@ else {
   }
 }
 
+if (app.orderMail.on) app.log.info(`Order emails: on, to ${app.orderMail.to} from ${app.orderMail.from}.`);
+else app.log.info('Order emails: off (no BREVO_API_KEY).');
+
 const { products, admins } = (
   await db.query('SELECT (SELECT count(*) FROM products) AS products, (SELECT count(*) FROM admins) AS admins')
 ).rows[0];

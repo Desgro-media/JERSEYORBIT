@@ -21,3 +21,7 @@ server/uploads/
 rzp-key*
 rzp_key*
 *.csv
+
+# Vercel: the folder it serves (built by tools/build-public.mjs) and its link to the project
+public/
+.vercel

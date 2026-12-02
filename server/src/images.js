@@ -1,7 +1,5 @@
 /* Turns an uploaded photo into the two WebP sizes the storefront uses. */
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import sharp from 'sharp';
 import { invalid } from './errors.js';
 
@@ -16,7 +14,8 @@ const UPLOAD_NAME = /^uploads\/([0-9a-f-]{36}-(?:480|768|1200|1920)\.webp)$/;
 sharp.block({ operation: ['VipsForeignLoad'] });
 sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'] });
 
-export async function saveImage(buffer, uploadDir, { quality, ...sizes } = PHOTO_SIZES) {
+/** `storage` is where the photos go (see storage.js) */
+export async function saveImage(buffer, storage, { quality, ...sizes } = PHOTO_SIZES) {
   const open = () => sharp(buffer, { limitInputPixels: MAX_PIXELS });
   const bad = () => invalid('That file isn’t a photo we can read. Use a JPG, PNG or WebP image.');
 
@@ -29,17 +28,23 @@ export async function saveImage(buffer, uploadDir, { quality, ...sizes } = PHOTO
   // trust the decoded content, not the file name or the type the browser claims
   if (!['jpeg', 'png', 'webp'].includes(meta.format)) throw bad();
 
-  await fs.mkdir(uploadDir, { recursive: true });
   const id = crypto.randomUUID();
   const files = Object.fromEntries(Object.entries(sizes).map(([key, width]) => [key, `${id}-${width}.webp`]));
+  // encode everything first, so a file that cannot be read stores nothing
+  const encoded = {};
   try {
     for (const [key, width] of Object.entries(sizes)) {
       // rotate() applies the camera's orientation; re-encoding drops EXIF data, including location
-      await open().rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toFile(path.join(uploadDir, files[key]));
+      encoded[key] = await open().rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
     }
   } catch {
-    await removeImageFiles(Object.values(files).map((f) => `uploads/${f}`), uploadDir);
     throw bad();
+  }
+  try {
+    for (const key of Object.keys(sizes)) await storage.put(files[key], encoded[key]);
+  } catch (err) {
+    await removeImageFiles(Object.values(files).map((f) => `uploads/${f}`), storage);
+    throw err;
   }
   const sideways = (meta.orientation || 1) >= 5;
   return {
@@ -50,10 +55,10 @@ export async function saveImage(buffer, uploadDir, { quality, ...sizes } = PHOTO
   };
 }
 
-/** only ever deletes files this server created; the photos committed with the website are left alone */
-export async function removeImageFiles(urls, uploadDir) {
-  for (const url of urls) {
-    const m = UPLOAD_NAME.exec(url);
-    if (m) await fs.rm(path.join(uploadDir, m[1]), { force: true });
-  }
+/* Only ever deletes files this server created; the photos committed with the website are left alone.
+   It never fails: it runs after the change that made the files unused has been saved, and a photo left
+   behind by a store that could not be reached costs nothing. */
+export async function removeImageFiles(urls, storage) {
+  const names = urls.map((url) => UPLOAD_NAME.exec(url)?.[1]).filter(Boolean);
+  if (names.length) await storage.remove(names).catch(() => {});
 }

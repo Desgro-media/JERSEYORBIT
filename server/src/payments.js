@@ -53,7 +53,8 @@ async function applyPayment(db, gateway, order, payment) {
   // "refunded" also covers money that was only held and then released, which never reached the shop
   if (!(payment.status === 'captured' || (payment.status === 'refunded' && payment.captured === true))) return payment.status;
 
-  return db.tx(async (c) => {
+  let firstTime = false;
+  const result = await db.tx(async (c) => {
     // the row lock makes the browser's report and the webhook, arriving together, count once
     const row = await orderById(c, order.id, 'FOR UPDATE');
     const refunded = payment.status === 'refunded' ? payment.amount : payment.amount_refunded || 0;
@@ -67,6 +68,7 @@ async function applyPayment(db, gateway, order, payment) {
     }
 
     if (!row.razorpay_payment_id) {
+      firstTime = true;
       await c.query(
         `UPDATE orders SET razorpay_payment_id = $2, payment_method = $3, paid_online_at = now(),
                 payment_status = CASE WHEN payment_status = 'unpaid' THEN 'paid' ELSE payment_status END
@@ -96,6 +98,9 @@ async function applyPayment(db, gateway, order, payment) {
     }
     return 'paid';
   });
+  // told once, and only after the money is saved (used for the owner's "paid" email)
+  if (firstTime && result === 'paid') gateway.onPaid?.(order.id);
+  return result;
 }
 
 /** ask Razorpay about every payment tried on this order, and record what it says */
