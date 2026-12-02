@@ -301,3 +301,6 @@ textarea.policy-text { min-height: 560px; font: 14px/1.55 ui-monospace, SFMono-R
 .policy-preview ul { margin: 0 0 0.9em; padding-left: 1.3em; list-style: disc; }
 .policy-preview a { color: var(--navy, #14295c); text-decoration: underline; }
 @media (max-width: 820px) { .policy-edit { grid-template-columns: minmax(0, 1fr); } textarea.policy-text { min-height: 360px; } }
+
+/* products: the Edit button at the end of each row */
+.list li > a.product-row__edit { display: inline-flex; flex: none; align-self: center; padding: 0 12px; margin: 0 6px 0 8px; white-space: nowrap; }

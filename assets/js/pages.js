@@ -10,7 +10,7 @@
     money = JO.money;
   const main = $('#main');
   const page = document.body.dataset.page;
-  const phead = (title, sub, crumb) => `<div class="phead"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span>${esc(crumb || title)}</span></nav><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
+  const phead = (title, sub, crumb) => `<div class="phead"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>${esc(crumb || title)}</span></nav><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const cta = (title, text) => `<section class="section section--soft"><div class="wrap" style="text-align:center"><h2 style="font-size:clamp(30px,4vw,52px);text-transform:uppercase;margin-bottom:10px">${title}</h2><p style="color:var(--muted);max-width:52ch;margin:0 auto 24px">${text}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${JO.wa('Hi Jersey Orbit!')}" target="_blank" rel="noopener">${ic('whatsapp')} Chat on WhatsApp</a><a class="btn btn--outline" href="mailto:${CFG.contact.email}">${ic('mail')} Email us</a></div></div></section>`;
 
   const R = {};
@@ -50,7 +50,7 @@
     const draw = () => {
       const lines = JO.cart.lines();
       if (!lines.length) {
-        root.innerHTML = `<div class="empty"><div class="empty__art">${ic('bag')}</div><h3>Your cart is empty</h3><p>Looks like you haven’t picked a jersey yet.</p><a class="btn" href="shop.html">Continue shopping ${ic('arrow')}</a></div>`;
+        root.innerHTML = `<div class="empty"><div class="empty__art">${ic('bag')}</div><h3>Your cart is empty</h3><p>Looks like you haven’t picked a jersey yet.</p><a class="btn" href="shop">Continue shopping ${ic('arrow')}</a></div>`;
         $('[data-cart-rec]').innerHTML = recs();
         JO.initRails(main);
         JO.markLoaded(main);
@@ -58,7 +58,7 @@
       }
       const refocus = JO.holdFocus(root);
       root.innerHTML = `<div class="cartp">
-        <div>${JO.shipBarHtml()}<ul>${lines.map((l) => JO.lineHtml(l, true)).join('')}</ul><p style="margin-top:20px"><a class="link-arrow" href="shop.html">Continue shopping ${ic('arrow')}</a></p></div>
+        <div>${JO.shipBarHtml()}<ul>${lines.map((l) => JO.lineHtml(l, true)).join('')}</ul><p style="margin-top:20px"><a class="link-arrow" href="shop">Continue shopping ${ic('arrow')}</a></p></div>
         <aside class="summary" aria-label="Order summary"><h2>Order summary</h2>${JO.noteHtml()}${JO.cartTotalsHtml()}<a class="btn btn--block" href="${JO.cart.checkoutUrl()}" data-checkout>Checkout ${ic('arrow')}</a><p style="font-size:12.5px;color:var(--muted);margin:14px 0 0;text-align:center">${payOnline ? 'Pay online or order on WhatsApp.' : 'No payment is taken on this website.'}</p></aside>
       </div>`;
       refocus();
@@ -100,7 +100,7 @@
           <div class="cardx" data-reveal style="--i:2"><h3>Reliability</h3><p>When you shop with us, you are choosing a brand that values trust and customer satisfaction above all else.</p></div>
         </div>
       </div>
-      <section class="section" style="background:var(--navy);color:#fff;text-align:center"><div class="wrap"><p class="eyebrow" style="color:var(--lime)">Join the orbit</p><h2 style="color:#fff;font-size:clamp(34px,5.4vw,76px);text-transform:uppercase;line-height:1;margin-bottom:16px">Don’t just watch the game.<br><span style="color:var(--lime)">Wear the game.</span></h2><p style="max-width:56ch;margin:0 auto 26px;color:rgba(255,255,255,.75)">Whether you are cheering from the stands or scoring the winning goal, Jersey Orbit is here to make sure you look the part.</p><a class="btn btn--lime" href="shop.html">Shop the collection ${ic('arrow')}</a></div></section>`;
+      <section class="section" style="background:var(--navy);color:#fff;text-align:center"><div class="wrap"><p class="eyebrow" style="color:var(--lime)">Join the orbit</p><h2 style="color:#fff;font-size:clamp(34px,5.4vw,76px);text-transform:uppercase;line-height:1;margin-bottom:16px">Don’t just watch the game.<br><span style="color:var(--lime)">Wear the game.</span></h2><p style="max-width:56ch;margin:0 auto 26px;color:rgba(255,255,255,.75)">Whether you are cheering from the stands or scoring the winning goal, Jersey Orbit is here to make sure you look the part.</p><a class="btn btn--lime" href="shop">Shop the collection ${ic('arrow')}</a></div></section>`;
   };
 
   /* ---------- contact ---------- */
@@ -224,7 +224,9 @@
   /* ---------- policies ---------- */
   R.policies = () => {
     const T = { shipping: 'Shipping Policy', refund: 'Return & Refund Policy', privacy: 'Privacy Policy', terms: 'Terms of Service' };
-    const asked = new URLSearchParams(location.search).get('p');
+    // /policies/<name>, or the older policies/<name>
+    const inPath = /^\/policies\/([^/]+)\/?$/.exec(location.pathname);
+    const asked = inPath ? decodeURIComponent(inPath[1]) : new URLSearchParams(location.search).get('p');
     // only the names above: "constructor" and the like exist on every object
     const key = Object.prototype.hasOwnProperty.call(T, asked) ? asked : 'shipping';
     document.title = `${T[key]} — Jersey Orbit`;
@@ -235,7 +237,7 @@
     const updated = new Date(`${(edited && edited.updated) || original.updated}T12:00:00`);
     const date = Number.isNaN(updated.getTime()) ? '' : updated.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
     main.innerHTML = `<div class="wrap">${phead(T[key], '', T[key])}
-      <div class="ptabs">${Object.entries(T).map(([k, v]) => `<a class="chip${k === key ? ' is-on' : ''}" href="policies.html?p=${k}">${esc(v)}</a>`).join('')}</div>
+      <div class="ptabs">${Object.entries(T).map(([k, v]) => `<a class="chip${k === key ? ' is-on' : ''}" href="policies/${k}">${esc(v)}</a>`).join('')}</div>
       ${date ? `<p class="policy__date">Last updated: ${esc(date)}</p>` : ''}
       <div class="rte prose policy" data-policy style="padding-bottom:clamp(40px,6vw,90px)"></div></div>`;
     const body = $('[data-policy]', main);
@@ -258,7 +260,7 @@
       return r && r.v.a ? [{ vid: r.v.id, p: r.p, size: r.v.s, price: r.v.p, img: r.p.i[0], qty: Math.min(JO.cart.MAX_QTY, Math.max(1, parseInt(buyQty, 10) || 1)) }] : [];
     };
     const lines = getLines();
-    if (!lines.length) return emptyCheckout('Nothing to check out', 'Add a jersey to your cart first.', `<a class="btn" href="shop.html">Browse jerseys ${ic('arrow')}</a>`);
+    if (!lines.length) return emptyCheckout('Nothing to check out', 'Add a jersey to your cart first.', `<a class="btn" href="shop">Browse jerseys ${ic('arrow')}</a>`);
     checkoutForm({
       title: 'Checkout',
       intro: payOnline ? 'Add your delivery details, then pay online or send the order to us on WhatsApp.' : 'Add your delivery details, then send the order to us on WhatsApp. No payment is taken on this website.',
@@ -282,7 +284,7 @@
     const W = CFG.wildcard || { name: 'Orbit Wildcard' };
     main.innerHTML = `<div class="wrap">${phead(W.name, 'Checking today’s places…', 'Checkout')}</div>`;
     const live = await JO.getJson('api/wildcard');
-    const home = `<a class="btn" href="index.html">Back to home ${ic('arrow')}</a>`;
+    const home = `<a class="btn" href="/">Back to home ${ic('arrow')}</a>`;
     if (!live) {
       return emptyCheckout('We can’t take wildcard orders right now', 'Please try again in a moment, or message us.',
         `<a class="btn" href="${esc(JO.wa(`Hi Jersey Orbit! I have a question about the ${W.name}.`))}" target="_blank" rel="noopener">${ic('whatsapp')} Ask on WhatsApp</a>`);
@@ -297,7 +299,7 @@
       fee: live.shipping,
       summary: `<li><span class="co-lines__img"><img src="${esc(W.image)}" alt="" width="64" height="54"></span><span><b>${esc(W.name)}</b><small>Surprise jersey × 1</small></span><em>${money(live.price)}</em></li>`,
       extra: `<div class="field"><label for="co-size">Jersey size</label><select id="co-size" name="size"><option value="">Choose…</option>${live.sizes.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}</select><span class="err">Please choose your size.</span></div>
-          <div class="callout" style="margin:0"><b>What you get:</b> one jersey, picked at random, in your size. One per person per day; ${esc(live.left)} of ${esc(live.dailyLimit)} places left today. As with all our jerseys, there are no exchanges for fit, or because you’d have liked a different one. Damaged, defective or wrong items (including a wrong size) follow our <a href="policies.html?p=refund" style="text-decoration:underline">refund policy</a>.</div>`,
+          <div class="callout" style="margin:0"><b>What you get:</b> one jersey, picked at random, in your size. One per person per day; ${esc(live.left)} of ${esc(live.dailyLimit)} places left today. As with all our jerseys, there are no exchanges for fit, or because you’d have liked a different one. Damaged, defective or wrong items (including a wrong size) follow our <a href="policies/refund" style="text-decoration:underline">refund policy</a>.</div>`,
       note: '',
       check: (v) => ({ size: !v('size') }),
       request: (v) => ({ size: v('size') }),
@@ -348,7 +350,7 @@
           <p data-co-paynote style="${NOTE_STYLE}">Razorpay handles online payments, so your card, UPI and bank details never reach this website.</p>`
               : `<button class="btn btn--block" type="submit">${ic('whatsapp')} Send order on WhatsApp</button>`
           }
-          <p style="${NOTE_STYLE}">We use these details to process and deliver your order. By ordering you agree to our <a href="policies.html?p=terms" style="text-decoration:underline">Terms of Service</a> and <a href="policies.html?p=privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
+          <p style="${NOTE_STYLE}">We use these details to process and deliver your order. By ordering you agree to our <a href="policies/terms" style="text-decoration:underline">Terms of Service</a> and <a href="policies/privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
         </form>
         <aside class="summary" aria-label="Your order"><h2>Your order</h2>
           <ul class="co-lines">${mode.summary}</ul>
@@ -425,7 +427,7 @@
       };
       alertBox.innerHTML = `<b>${esc(problem.message)}</b>${
         items.length
-          ? `<ul style="margin:8px 0">${items.map(itemHtml).join('')}</ul><a href="${mode.buyNow ? 'shop.html' : 'cart.html'}" style="text-decoration:underline">${mode.buyNow ? 'Back to categories' : 'Change your cart'}</a>`
+          ? `<ul style="margin:8px 0">${items.map(itemHtml).join('')}</ul><a href="${mode.buyNow ? 'shop' : 'cart'}" style="text-decoration:underline">${mode.buyNow ? 'Back to categories' : 'Change your cart'}</a>`
           : problem.error === 'TOTAL_CHANGED'
           ? ' <a href="" style="text-decoration:underline">Reload now</a>'
           : ''
@@ -439,8 +441,8 @@
       showScreen(
         'check',
         'Payment received',
-        `Thank you! Your order number is <b>${esc(number)}</b>. We’ll send your tracking ID on WhatsApp or email once it ships.${mode.doneNote || ''} Keep the number to check your order on the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page.`,
-        `<a class="btn" href="shop.html">Keep shopping</a>${waButton(`Hi Jersey Orbit! I paid online for order ${number}.${paymentId ? ` Payment ID: ${paymentId}` : ''}`)}`
+        `Thank you! Your order number is <b>${esc(number)}</b>. We’ll send your tracking ID on WhatsApp or email once it ships.${mode.doneNote || ''} Keep the number to check your order on the <a href="track" style="text-decoration:underline">Order Tracking</a> page.`,
+        `<a class="btn" href="shop">Keep shopping</a>${waButton(`Hi Jersey Orbit! I paid online for order ${number}.${paymentId ? ` Payment ID: ${paymentId}` : ''}`)}`
       );
       if (mode.clearCart) {
         JO.cart.clear();
@@ -462,7 +464,7 @@
       showScreen(
         'clock',
         'We’re checking your payment',
-        `<b>Please don’t pay again.</b> Your order number is <b>${esc(number)}</b> and your payment ID is <b>${esc(reply.razorpay_payment_id)}</b>. Check the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page in a few minutes, or send us both on WhatsApp.`,
+        `<b>Please don’t pay again.</b> Your order number is <b>${esc(number)}</b> and your payment ID is <b>${esc(reply.razorpay_payment_id)}</b>. Check the <a href="track" style="text-decoration:underline">Order Tracking</a> page in a few minutes, or send us both on WhatsApp.`,
         waButton(`Hi Jersey Orbit! Please check my payment. Order ${number}, payment ID ${reply.razorpay_payment_id}.`)
       );
     };
@@ -528,7 +530,7 @@
 
     /** the screen after the order is handed to WhatsApp. `message` is HTML. */
     const lastStep = (link, opened, message) => {
-      main.innerHTML = `<div class="wrap"><div class="empty" style="padding-block:clamp(60px,10vw,120px)"><div class="empty__art">${ic('whatsapp')}</div><h3>One last step</h3><p>${message}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${opened ? 'Open WhatsApp again' : 'Open WhatsApp'}</a>${mode.clearCart ? '<button class="btn btn--outline" type="button" data-sent>I’ve sent it — clear my cart</button>' : ''}<a class="btn btn--outline" href="shop.html">Keep shopping</a></div></div></div>`;
+      main.innerHTML = `<div class="wrap"><div class="empty" style="padding-block:clamp(60px,10vw,120px)"><div class="empty__art">${ic('whatsapp')}</div><h3>One last step</h3><p>${message}</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${opened ? 'Open WhatsApp again' : 'Open WhatsApp'}</a>${mode.clearCart ? '<button class="btn btn--outline" type="button" data-sent>I’ve sent it — clear my cart</button>' : ''}<a class="btn btn--outline" href="shop">Keep shopping</a></div></div></div>`;
       scrollTo({ top: 0, behavior: 'instant' });
       const sent = $('[data-sent]');
       sent && sent.addEventListener('click', () => {
@@ -648,7 +650,7 @@
       const opened = !!(tab && !tab.closed);
       if (opened) tab.location.replace(link);
       const message = saved
-        ? `Your order number is <b>${esc(saved.orderNumber)}</b>. Press <b>Send</b> in WhatsApp. We confirm your order after we get that message.${mode.doneNote || ''} Keep the number to check your order on the <a href="track.html" style="text-decoration:underline">Order Tracking</a> page.`
+        ? `Your order number is <b>${esc(saved.orderNumber)}</b>. Press <b>Send</b> in WhatsApp. We confirm your order after we get that message.${mode.doneNote || ''} Keep the number to check your order on the <a href="track" style="text-decoration:underline">Order Tracking</a> page.`
         : 'Press <b>Send</b> in WhatsApp. Your order isn’t placed until you send that message.';
       lastStep(link, opened, message);
     });
@@ -656,7 +658,7 @@
 
   /* ---------- 404 ---------- */
   R['404'] = () => {
-    main.innerHTML = `<div class="wrap"><div class="nf"><h1>4<span>0</span>4</h1><h2 style="font-size:clamp(26px,3vw,38px);text-transform:uppercase;margin-bottom:12px">Offside! This page doesn’t exist.</h2><p style="color:var(--muted);margin-bottom:24px">The link may be old or the page was moved.</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="index.html">Back to home ${ic('arrow')}</a><a class="btn btn--outline" href="shop.html">Browse categories</a></div></div></div>`;
+    main.innerHTML = `<div class="wrap"><div class="nf"><h1>4<span>0</span>4</h1><h2 style="font-size:clamp(26px,3vw,38px);text-transform:uppercase;margin-bottom:12px">Offside! This page doesn’t exist.</h2><p style="color:var(--muted);margin-bottom:24px">The link may be old or the page was moved.</p><div class="hero__cta" style="justify-content:center"><a class="btn" href="/">Back to home ${ic('arrow')}</a><a class="btn btn--outline" href="shop">Browse categories</a></div></div></div>`;
   };
 
   (R[page] || (() => {}))();

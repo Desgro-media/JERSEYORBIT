@@ -26,7 +26,7 @@ const SQL = `
    WHERE p.is_published
    ORDER BY p.sort_order, p.id`;
 
-/** `extras: false` leaves out what the admin chose (banner, thumbnails, wildcard, policies) */
+/** `extras: false` leaves out what the admin chose (banner, thumbnails, wildcard, policies, old addresses) */
 export async function buildCatalog(db, { now = Date.now(), extras = true } = {}) {
   const { rows } = await db.query(SQL);
   const collections = { all: 0 };
@@ -61,7 +61,17 @@ export async function buildCatalog(db, { now = Date.now(), extras = true } = {})
   if (!extras) return catalog;
   // the policies are only sent once the owner has changed one: until then the shop uses the originals in policies.js
   const policies = await policyFeed(db);
-  return { ...catalog, ...(await storefrontFeed(db)), wildcard: publicSettings(await readWildcard(db)), ...(policies && { policies }) };
+  // an address a product used to have, and the address it has now, so an old link still opens it
+  const forwards = (
+    await db.query('SELECT a.handle AS old, p.handle AS current FROM product_old_addresses a JOIN products p ON p.id = a.product_id WHERE p.is_published ORDER BY a.handle')
+  ).rows;
+  return {
+    ...catalog,
+    ...(await storefrontFeed(db)),
+    wildcard: publicSettings(await readWildcard(db)),
+    ...(policies && { policies }),
+    ...(forwards.length && { redirects: Object.fromEntries(forwards.map((r) => [r.old, r.current])) }),
+  };
 }
 
 /** `payOnline` tells the shop to offer online payment. Without it (static hosting, no keys) it doesn't. */

@@ -53,8 +53,8 @@ describe('the text format', () => {
 
   test('links are made only for https, mailto, tel and the shop’s own pages; anything else stays as typed', () => {
     const pieces = (href) => JSON.parse(JSON.stringify(JO_TEXT.parse(`[x](${href})`)[0].lines[0]));
-    for (const ok of ['https://example.com/a?b=1', 'mailto:jerseyorbit@gmail.com', 'tel:+918943478770', 'track.html', 'policies.html?p=privacy', 'faq.html#shipping']) assert.equal(pieces(ok)[0].href, ok, ok);
-    for (const bad of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,hi', 'http://example.com', '//evil.example', 'vbscript:x', 'file:///etc/passwd', '/admin/', '../x.html', 'a.html/../../b']) {
+    for (const ok of ['https://example.com/a?b=1', 'mailto:jerseyorbit@gmail.com', 'tel:+918943478770', 'track', 'track.html', 'policies/privacy', 'policies.html?p=privacy', 'product/juventus-away-kit', 'faq#shipping', 'faq.html#shipping']) assert.equal(pieces(ok)[0].href, ok, ok);
+    for (const bad of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,hi', 'http://example.com', '//evil.example', 'vbscript:x', 'file:///etc/passwd', '/admin/', '../x.html', 'a.html/../../b', 'policies/..', 'a/b/c', 'policies//privacy']) {
       const out = pieces(bad);
       assert.ok(!out.some((piece) => piece.href), `${bad} must not become a link`);
       assert.equal(out.map((piece) => piece.text).join(''), `[x](${bad})`, 'and it is shown as it was typed');
@@ -121,10 +121,11 @@ describe('the original texts', () => {
         const lines = block.type === 'p' ? block.lines : block.type === 'ul' ? block.items : [block.pieces];
         for (const piece of lines.flat()) {
           assert.ok(!/^\[.*\]\(.*\)$/.test(piece.text), `${key}: a link that did not work: ${piece.text}`);
-          if (!piece.href || !/\.html/.test(piece.href)) continue;
-          const [file, query] = piece.href.split(/[?#]/);
-          await fs.access(path.join(ROOT, file));
-          if (file === 'policies.html') assert.ok(POLICY_KEYS.includes(new URLSearchParams(piece.href.split('?')[1]).get('p')), piece.href);
+          if (!piece.href || /^(https:|mailto:|tel:)/.test(piece.href)) continue;
+          // one of the shop's own pages, by its clean address: track, policies/privacy, ...
+          const [page, name] = piece.href.split(/[?#]/)[0].replace(/\.html$/, '').split('/');
+          await fs.access(path.join(ROOT, `${page}.html`));
+          if (page === 'policies') assert.ok(POLICY_KEYS.includes(name), piece.href);
         }
       }
     }
@@ -151,9 +152,9 @@ describe('the shop’s pages', () => {
 
   test('the footer links to all four, and checkout links to the terms and privacy policy', async () => {
     const ui = await fs.readFile(path.join(ASSETS, 'ui.js'), 'utf8');
-    for (const key of POLICY_KEYS) assert.ok(ui.includes(`policies.html?p=${key}`), `footer: ${key}`);
+    for (const key of POLICY_KEYS) assert.ok(ui.includes(`policies/${key}`), `footer: ${key}`);
     const pages = await fs.readFile(path.join(ASSETS, 'pages.js'), 'utf8');
-    assert.ok(pages.includes('policies.html?p=terms') && pages.includes('policies.html?p=privacy'));
+    assert.ok(pages.includes('policies/terms') && pages.includes('policies/privacy'));
     assert.ok(pages.includes("privacy: 'Privacy Policy'") && pages.includes("terms: 'Terms of Service'"));
   });
 });

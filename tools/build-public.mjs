@@ -22,7 +22,8 @@ fs.mkdirSync(OUT);
 for (const file of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && !ANSWERED_BY_THE_APP.has(f))) {
   let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
   // Vercel shows this page at the address that was not found, at any depth, so its relative links need a base
-  if (file === '404.html') html = html.replace('<head>', '<head>\n<base href="/">');
+  // the page template has it already; this keeps a page without one working at any depth
+  if (file === '404.html' && !html.includes('<base ')) html = html.replace('<head>', '<head>\n<base href="/">');
   fs.writeFileSync(path.join(OUT, file), html);
 }
 

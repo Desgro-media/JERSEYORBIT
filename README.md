@@ -31,6 +31,22 @@ Keep `NODE_ENV=development` in `.env` on your own computer. Without it the serve
 
 There is no default admin account. Run `npm run admin:create` again to reset a password. New database changes are applied automatically when the server starts. Admins that already existed become owners, and their password hashes are strengthened at their next sign-in.
 
+## Web addresses
+
+The shop's pages have clean addresses, with no `.html` and no `?name=` part:
+
+| Page | Address |
+| --- | --- |
+| Home, cart, checkout, about, contact, FAQ, tracking, reviews | `/`, `/cart`, `/checkout`, `/about`, `/contact`, `/faq`, `/track`, `/reviews` |
+| A category | `/shop` and `/shop/<collection>`, for example `/shop/new-drops` |
+| A product | `/product/<web address>`, for example `/product/real-madrid-26-27-third-kit` |
+| A policy | `/policies/shipping`, `/policies/refund`, `/policies/privacy`, `/policies/terms` |
+
+- The old addresses (`product.html?p=…`, `shop.html?c=…`, `policies.html?p=…`, and any `.html` page) still open, so saved and shared links keep working.
+- Every page has `<base href="/">`, so a page at a deep address such as `/product/<name>` finds its styles, scripts and photos. A bare `href="#x"` link would leave the page under that tag, so the code never uses one.
+- On Vercel, `"cleanUrls": true` and the rewrites in [`vercel.json`](vercel.json) do this; the backend has the same routes in `server/src/routes/site.js`.
+- A product's web address is made from its name when the product is created, and can be changed in the admin panel. When it changes, the old address is kept and forwards to the new one (table `product_old_addresses`). Migration 007 gave the products whose address was a leftover photo file name (`untitled-oct5_14-45-31`) an address made from their name.
+
 ## The admin panel
 
 | Screen | What you can do |
@@ -39,7 +55,7 @@ There is no default admin account. Run `npm run admin:create` again to reset a p
 | **Storefront** | Upload a new home page banner, describe it and choose what it opens, or go back to the website’s own. Switch **Slideshow** on or off, and add, reorder or remove up to 6 pictures. With it off, only the first shows and the rest are kept. Change the thumbnail of every catalog category: upload a photo, pick one from a product, or leave it automatic. |
 | **Wildcard** | Take orders, show “coming soon” or hide it. Set the price, places per day, and which jerseys can be picked (owner only). |
 | **Policies** | Read and edit the Shipping, Return & Refund, Privacy and Terms pages (owner only to change). Each starts as the original text in [`assets/js/policies.js`](assets/js/policies.js); a saved change replaces it on the website within a minute, and **Restore the original text** undoes it. The text is plain, with `## headings`, `- bullets`, `**bold**` and `[links](https://…)`, and a preview beside it. Nothing typed there can become HTML or script. |
-| **Products** | Search, filter (on website, hidden, sold out, low stock), sort. Add a jersey with its photos and publish it in one step. Change its name, details, sizes, prices, stock, photos, collections and web address. Duplicate it, move it in the "Featured" order, or delete it. |
+| **Products** | Search, filter (on website, hidden, sold out, low stock), sort. Add a jersey with its photos and publish it in one step. Open any product with its **Edit** button (or its photo or name) to change its name, details, sizes, prices, stock, photos, collections and web address. Duplicate it, move it in the "Featured" order, or delete it. If you change a product's web address, the old one keeps opening it. |
 | **Bulk changes** | Select several products to show or hide them, set a price, take a percentage off, end a sale, mark sold out or back on sale, add to or remove from a collection, move to the top, or delete. |
 | **Collections** | Add your own categories. Each one appears in the shop menu once it has a product on the website. The built-in ones are named in `config.js`. |
 | **Orders** | Confirm, pack, ship and cancel, record payment, check an online payment with Razorpay, and message the customer on WhatsApp. |
@@ -72,7 +88,7 @@ The first account is the owner. Later ones are staff unless you choose otherwise
 python -m http.server 8123 --bind 127.0.0.1
 ```
 
-Then open <http://localhost:8123/index.html>. Without the backend the catalog comes from `assets/js/data.js`, there is no online payment, and orders go out on WhatsApp without being saved. Keep `--bind 127.0.0.1`: without it, other devices on your network could read files in this folder, including `server/.env`.
+Then open <http://localhost:8123/index.html>. This only serves the home page and the plain `.html` addresses: the shop's clean addresses (`/shop`, `/product/<name>`, see [Web addresses](#web-addresses)) need the backend (`npm start --prefix server`) or Vercel. Without the backend the catalog comes from `assets/js/data.js`, there is no online payment, and orders go out on WhatsApp without being saved. Keep `--bind 127.0.0.1`: without it, other devices on your network could read files in this folder, including `server/.env`.
 
 ## How ordering works
 

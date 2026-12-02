@@ -87,7 +87,7 @@ function pageHtml(p, collections, isNew) {
         ? `<section class="card"><h2>Photos</h2><p class="small muted">The first photo is the main one. They upload when you create the product.</p><div class="photos" data-photo-grid></div>${dropHtml}</section>`
         : `<details class="card"><summary>Web address</summary>
             <label class="field">Address<input name="handle" maxlength="255" value="${esc(p.handle)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-            <p class="note">The page is product.html?p=<b>your address</b>. Changing it breaks links that people have already saved or shared.</p>
+            <p class="note">The page is <b>/product/your-address</b>. Use short lowercase words with dashes, for example <b>juventus-away-kit-2026</b>. The old address keeps working: links that people have already saved or shared still open this product.</p>
           </details>`
     }
     <div class="savebar">

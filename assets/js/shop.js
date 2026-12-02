@@ -30,7 +30,9 @@
 
   function readUrl() {
     const q = new URLSearchParams(location.search);
-    const c = q.get('c') || 'all';
+    // /shop/<collection>, or the older shop?c=<collection>
+    const inPath = /^\/shop\/([^/]+)\/?$/.exec(location.pathname);
+    const c = (inPath ? decodeURIComponent(inPath[1]) : q.get('c')) || 'all';
     return {
       c: JO.cat(c) ? c : 'all',
       q: (q.get('q') || '').trim(),
@@ -43,14 +45,13 @@
   }
   function writeUrl(push) {
     const q = new URLSearchParams();
-    if (state.c !== 'all') q.set('c', state.c);
     if (state.q) q.set('q', state.q);
     if (state.sort !== 'featured') q.set('sort', state.sort);
     if (state.avail) q.set('avail', '1');
     if (state.sizes.length) q.set('size', state.sizes.join(','));
     if (state.min) q.set('min', state.min);
     if (state.max) q.set('max', state.max);
-    const url = location.pathname + (q.toString() ? '?' + q : '');
+    const url = JO.url.shop(state.c) + (q.toString() ? '?' + q : '');
     try {
       history[push ? 'pushState' : 'replaceState'](null, '', url);
     } catch (e) {}
@@ -61,7 +62,7 @@
   main.innerHTML = `
     <div class="wrap">
       <div class="phead">
-        <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span data-crumb>Category</span></nav>
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span data-crumb>Category</span></nav>
         <h1 data-title>Category</h1>
         <p data-sub></p>
       </div>

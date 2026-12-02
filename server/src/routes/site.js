@@ -10,6 +10,8 @@ import { adminPolicy, checkoutPolicy, policyText, CHECKOUT_PERMISSIONS_POLICY } 
 import { PHOTO_NAME } from '../storage.js';
 
 const PAGES = ['index', 'shop', 'product', 'cart', 'checkout', 'about', 'contact', 'faq', 'track', 'reviews', 'policies', '404'];
+// pages with a clean address (everything but the home page and the 404 page)
+const CLEAN_PAGES = PAGES.filter((name) => !['index', '404'].includes(name));
 // the checkout page stays with the app on Vercel: only the app knows whether online payments are on
 const APP_PAGES = ['checkout'];
 
@@ -20,7 +22,7 @@ export default async function siteRoutes(app, { env, catalog, gateway, storage }
   const checkoutCsp = policyText(checkoutPolicy(env.production));
   app.addHook('onRequest', async (request, reply) => {
     if (request.routeOptions.url?.startsWith('/admin')) reply.header('content-security-policy', adminCsp);
-    if (gateway && request.routeOptions.url === '/checkout.html') {
+    if (gateway && ['/checkout', '/checkout.html'].includes(request.routeOptions.url)) {
       reply.header('content-security-policy', checkoutCsp).header('permissions-policy', CHECKOUT_PERMISSIONS_POLICY);
     }
   });
@@ -90,11 +92,20 @@ export default async function siteRoutes(app, { env, catalog, gateway, storage }
   const sendPage = (reply, name) => reply.header('cache-control', 'no-cache').sendFile(`${name}.html`, ROOT, { cacheControl: false });
   if (!env.vercel) app.get('/', (request, reply) => sendPage(reply, 'index'));
   for (const name of env.vercel ? APP_PAGES : PAGES) app.get(`/${name}.html`, (request, reply) => sendPage(reply, name));
+  // the same pages at clean addresses: /shop, /cart, ..., and /product/<name>, /shop/<collection>, /policies/<name>.
+  // (On Vercel the static pages get these from vercel.json; only the checkout page is the app's.)
+  for (const name of env.vercel ? APP_PAGES : CLEAN_PAGES) app.get(`/${name}`, (request, reply) => sendPage(reply, name));
+  if (!env.vercel) {
+    for (const [prefix, name] of [['product', 'product'], ['shop', 'shop'], ['policies', 'policies']]) {
+      app.get(`/${prefix}/:name`, (request, reply) => sendPage(reply, name));
+    }
+  }
 
   app.setNotFoundHandler(async (request, reply) => {
     if (request.url.startsWith('/api/')) return reply.code(404).send({ error: 'NOT_FOUND', message: 'There is nothing at this address.' });
     // <base> keeps the page's relative links working at any depth
-    const html = (await fs.readFile(path.join(ROOT, '404.html'), 'utf8')).replace('<head>', '<head>\n<base href="/">');
+    const raw = await fs.readFile(path.join(ROOT, '404.html'), 'utf8');
+    const html = raw.includes('<base ') ? raw : raw.replace('<head>', '<head>\n<base href="/">');
     return reply.code(404).type('text/html; charset=utf-8').send(html);
   });
 }
