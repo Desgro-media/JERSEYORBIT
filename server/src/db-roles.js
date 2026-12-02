@@ -21,6 +21,7 @@ export const TABLE_GRANTS = {
   audit_log: 'SELECT, INSERT',
   settings: 'SELECT, INSERT, UPDATE, DELETE',
   site_images: 'SELECT, INSERT, DELETE',
+  rate_limits: 'SELECT, INSERT, UPDATE, DELETE',
 };
 const SEQUENCES = ['order_number_seq'];
 
@@ -53,6 +54,8 @@ export async function setUpAppRole(db, { role = APP_ROLE, password }) {
     // CREATE ROLE takes no query parameters, so the password is quoted by the driver instead
     const verb = (await roleExists(c, role)) ? 'ALTER' : 'CREATE';
     await c.query(`${verb} ROLE "${role}" WITH LOGIN PASSWORD ${c.escapeLiteral(password)}`);
+    // a limit kept on the login itself, so it also holds through a connection pooler (which refuses it as a connection setting)
+    await c.query(`ALTER ROLE "${role}" SET statement_timeout = '15s'`);
     const flags = (await c.query('SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = $1', [role])).rows[0];
     if (Object.values(flags).some(Boolean)) {
       throw new Error(`The database role “${role}” already exists with extra powers. Remove them or choose another name.`);

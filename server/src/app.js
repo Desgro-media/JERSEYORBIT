@@ -8,16 +8,19 @@ import { createCatalog } from './catalog.js';
 import { AppError } from './errors.js';
 import { PERMISSIONS_POLICY, storefrontPolicy } from './headers.js';
 import { createOrderMail } from './order-mail.js';
+import { createRateStore } from './rate-store.js';
 import { createGateway } from './razorpay.js';
 import adminRoutes from './routes/admin.js';
 import paymentRoutes from './routes/payments.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
+import { chooseStorage } from './storage.js';
 import { shopConfig } from './storefront-data.js';
 
 const UNREADABLE = { error: 'BAD_REQUEST', message: 'The request could not be read.' };
 
-export async function buildApp({ db, env, logger = true }) {
+/** `keepAlive(promise)` asks a host that freezes the app after each answer (Vercel) to wait for the promise */
+export async function buildApp({ db, env, logger = true, keepAlive }) {
   const app = Fastify({
     logger: logger && {
       level: 'info',
@@ -65,7 +68,7 @@ export async function buildApp({ db, env, logger = true }) {
   });
   await app.register(compress, { threshold: 1024 });
   await app.register(cookie);
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, { global: false, ...(env.sharedRateLimits ? { store: createRateStore(db, app.log) } : {}) });
 
   // API answers can hold customer details: no browser or proxy may keep a copy
   app.addHook('onRequest', async (request, reply) => {
@@ -81,18 +84,19 @@ export async function buildApp({ db, env, logger = true }) {
   });
 
   // emails to the owner about orders, when the Brevo key is set
-  const orderMail = createOrderMail({ db, settings: env.brevo, shopEmail: shopConfig().contact.email, log: app.log });
+  const orderMail = createOrderMail({ db, settings: env.brevo, shopEmail: shopConfig().contact.email, log: app.log, keepAlive });
   app.decorate('orderMail', orderMail);
   app.addHook('onClose', () => orderMail.idle());
 
   // online payments, when the Razorpay keys are set
   const gateway = env.razorpay ? createGateway(env.razorpay) : null;
   if (gateway) gateway.onPaid = orderMail.paid;
+  const storage = chooseStorage(env);
   const catalog = createCatalog(db, app.log, { payOnline: !!gateway });
   await app.register(publicRoutes, { db, catalog, orderMail });
   if (gateway) await app.register(paymentRoutes, { db, gateway });
-  await app.register(adminRoutes, { prefix: '/api/admin', db, env, catalog, gateway });
-  await app.register(siteRoutes, { env, catalog, gateway });
+  await app.register(adminRoutes, { prefix: '/api/admin', db, env, catalog, gateway, storage });
+  await app.register(siteRoutes, { env, catalog, gateway, storage });
 
   return app;
 }

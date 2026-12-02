@@ -1,6 +1,7 @@
 /* Paths and settings read from environment variables. */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_ROLE } from './db-roles.js';
 
 const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ROOT = path.resolve(SERVER_DIR, '..'); // the storefront
@@ -63,24 +64,49 @@ function readBrevo(env) {
   return { apiKey, from: address('ORDER_EMAIL_FROM'), to: address('ORDER_EMAIL_TO') };
 }
 
+/* The website's own database login, from a password alone: the same address as the owner's, with the website's
+   login name. This is how Vercel can be set up without ever typing an address, because the Neon integration
+   owns DATABASE_URL there. The same password is given to the login when the database is prepared (deploy-setup.js). */
+function appLoginUrl(address, password) {
+  if (password.length < 16) throw new Error('APP_DB_PASSWORD must be at least 16 characters.');
+  const url = new URL(address);
+  url.username = APP_ROLE;
+  url.password = password;
+  return url.toString();
+}
+
 export function loadEnv(env = process.env) {
-  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Copy server/.env.example to server/.env.');
+  // Neon's Vercel integration names its addresses DATABASE_URL / DATABASE_URL_UNPOOLED, or POSTGRES_URL / POSTGRES_URL_NON_POOLING
+  const pooled = env.DATABASE_URL || env.POSTGRES_URL;
+  const direct = env.DATABASE_OWNER_URL || env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL_NON_POOLING;
+  const appPassword = (env.APP_DB_PASSWORD || '').trim();
+  // The website's own login can be given whole (APP_DATABASE_URL) or by password (APP_DB_PASSWORD)
+  const databaseUrl = env.APP_DATABASE_URL || (appPassword && pooled ? appLoginUrl(pooled, appPassword) : pooled);
+  if (!databaseUrl) throw new Error('DATABASE_URL is not set. Copy server/.env.example to server/.env.');
   // Live mode unless clearly told otherwise: a live server that forgets NODE_ENV must still be safe.
   const production = !['development', 'test'].includes(env.NODE_ENV);
-  const ownerUrl = env.DATABASE_OWNER_URL || env.DATABASE_URL;
-  if (production && [env.DATABASE_URL, ownerUrl].some((url) => url.includes(':jerseyorbit_local@'))) {
+  const ownerUrl = direct || pooled || databaseUrl; // for migrations; Neon's direct address is the one for that
+  if (production && [databaseUrl, ownerUrl].some((url) => url.includes(':jerseyorbit_local@'))) {
     throw new Error(
       'DATABASE_URL uses the local development password. On your own computer, set NODE_ENV=development in server/.env. On a live server, use your own database.'
     );
   }
+  // Vercel sets VERCEL=1 for everything it runs. It runs the app as many short-lived copies with no disk.
+  const vercel = env.VERCEL === '1';
   return {
     production,
-    databaseUrl: env.DATABASE_URL,
+    vercel,
+    databaseUrl,
     ownerUrl, // for migrations and the command-line tools
     port: Number(env.PORT) || 4000,
     host: env.HOST || '127.0.0.1',
-    trustProxy: readTrustProxy(env.TRUST_PROXY),
+    // Vercel puts the visitor's real address in x-forwarded-for and replaces anything the visitor sent, and
+    // nothing reaches the app except through Vercel, so there it can be trusted without listing addresses.
+    trustProxy: readTrustProxy(env.TRUST_PROXY) || vercel,
+    // counters in the database, so every copy of the app counts the same visitor's requests
+    sharedRateLimits: vercel || env.RATE_LIMIT_STORE === 'database',
     uploadDir: readUploadDir(env.UPLOAD_DIR),
+    blobToken: (env.BLOB_READ_WRITE_TOKEN || '').trim() || null,
     razorpay: readRazorpay(env),
     brevo: readBrevo(env),
   };

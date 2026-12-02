@@ -95,7 +95,7 @@ If the backend refuses an order (a size sold out, or the price changed), the cus
 
 ## Online payments (Razorpay)
 
-Payments need the backend, because the key secret must stay on a server. A static host, including the current Vercel site, shows no payment button.
+Payments need the backend, because the key secret must stay on a server. A static host, or the Vercel site before its backend is set up (see [Going live on Vercel](#going-live-on-vercel)), shows no payment button.
 
 Put the keys in `server/.env` (or your host's settings) and restart. The start-up log says whether payments are on, and whether the keys are live.
 
@@ -152,7 +152,7 @@ They go from and to the shop's email in `config.js` (`jerseyorbit@gmail.com`). `
 ### Good to know
 
 - An email never delays or cancels an order. A failed one is retried, then listed in **Activity > Orders**. The admin panel is the full record.
-- **No email** is sent for delivery outside India, or for orders sent only on WhatsApp because there is no backend (including the current Vercel site).
+- **No email** is sent for delivery outside India, or for orders sent only on WhatsApp because there is no backend (a static host, or the Vercel site before its backend is set up).
 - Each email holds the customer's name, phone and address, so Brevo and the inbox keep a copy. **Erasing** an order in the admin panel does not delete the emails. Say so in the privacy policy.
 - Every saved order sends one email, fake ones too, and they count towards your Brevo plan's sending limit.
 
@@ -196,7 +196,7 @@ On GitHub, [`.github/workflows/checks.yml`](.github/workflows/checks.yml) runs t
 
 ## Going live
 
-The backend serves the shop and the API together, so it needs a host that runs Node.js. A static host such as GitHub Pages can only run the storefront alone.
+The backend serves the shop and the API together, so it needs a host that runs Node.js, or Vercel (see [Going live on Vercel](#going-live-on-vercel)). A static host such as GitHub Pages can only run the storefront alone. The steps below are for a host that runs Node.js with a disk.
 
 1. Create a managed PostgreSQL database and turn on its automatic backups.
 2. Deploy the **whole repository**. Install with `npm ci --prefix server` and start with `npm start --prefix server`.
@@ -210,7 +210,41 @@ The backend serves the shop and the API together, so it needs a host that runs N
 
 Run one copy of the app. Rate limits are counted in its memory, and uploads are on its disk.
 
-Never upload the `server/` folder to a static file host, and never commit `.env`. On Vercel, [`.vercelignore`](.vercelignore) publishes only the pages and `assets/`. A new public file at the top level, such as `robots.txt`, needs a line there.
+Never upload the `server/` folder to a static file host, and never commit `.env`.
+
+## Going live on Vercel
+
+The shop runs on Vercel as static pages plus **one function** ([`api/index.mjs`](api/index.mjs), which starts the same app as above). The database is Neon, the photos are in Vercel Blob. Vercel can't keep a disk or a long-running server, so these differ from the steps above:
+
+| | Node host with a disk | Vercel |
+| --- | --- | --- |
+| Pages and `assets/` | the app serves them | Vercel serves `public/`, which `tools/build-public.mjs` fills (only the pages and assets, so nothing else can be reached as a file) |
+| Catalog (`data.js`), checkout page, admin screens, `/api`, `/uploads` | the app | the function, through the rewrites in [`vercel.json`](vercel.json) |
+| Photos | `UPLOAD_DIR` on a disk | a Blob store (`BLOB_READ_WRITE_TOKEN`). Photos over 3.5 MB are shrunk in the browser first, because Vercel refuses requests over 4.5 MB |
+| Rate limits | in memory (run one copy) | in the `rate_limits` table, so every copy counts together |
+| Visitor's address | `TRUST_PROXY` | trusted from `x-forwarded-for` automatically, because Vercel replaces anything the visitor sent |
+| Order emails | sent in the background | the function is asked to stay alive until they are sent |
+| Database changes | applied when the server starts | applied by the production **build** (the function itself never changes the database) |
+
+**Setting it up** (nothing needs a connection from your computer to the live database: Vercel prepares it while it builds)
+
+1. In Vercel: **Storage → Create → Neon**, and **Storage → Create → Blob** (make the Blob store **public**, and tick *Add a read-write token env var*). Connect both to the project. Connecting adds the database addresses (`DATABASE_URL` or `POSTGRES_URL`, and the direct one, `DATABASE_URL_UNPOOLED` or `POSTGRES_URL_NON_POOLING`) and `BLOB_READ_WRITE_TOKEN`.
+2. In **Settings → Environment Variables**, add these (mark each *Sensitive*):
+   - `APP_DB_PASSWORD`: a long random password you make up (at least 16 characters; letters and numbers are easiest). It becomes the password of the website's own limited database login `jerseyorbit_app`, so the website cannot create admins, delete orders or edit the activity log. The Neon integration also leaves the owner's addresses in the project settings, so this protects against flaws in the shop's own code, not against someone who can read your Vercel settings: keep two-step sign-in on for Vercel.
+   - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: only the *first* owner account. The username can be a name or an email address (it is kept in lower case, and the password may not contain it). The password needs at least 12 characters and must not be easy to guess. They are used once, while there is no admin at all, and never reset a password afterwards. **After you have signed in, change the password in the admin panel and delete these two variables.**
+   - `BREVO_API_KEY`, and the Razorpay values, as in [Order emails](#order-emails-brevo) and [Online payments](#online-payments-razorpay). Put the Razorpay keys in **Production** only. The webhook address is `https://YOUR-SHOP/api/payments/webhook`.
+3. Deploy. On a **production** build, `tools/vercel-build.mjs` first applies the database changes that have not run, fills an empty catalog, gives the website its limited login and creates the first owner. It prints what it did, never a password, and if it fails the build fails and the previous deployment stays live. To try the setup in a preview, add `DATABASE_SETUP=always` to the Preview settings; `DATABASE_SETUP=off` stops it everywhere.
+4. In the Neon integration settings, turn off a database branch for every preview deployment, or connect only Production: Neon's branch limit has failed deploys before.
+5. The function runs in Vercel's default region (Washington). If your Neon database is elsewhere (Neon shows its region), set `"regions"` in [`vercel.json`](vercel.json) to the nearest Vercel region, because the shop makes several database calls per page.
+
+**Changing the admin password or username later.** `ADMIN_USERNAME` and `ADMIN_PASSWORD` only create the *first* account, so changing them in Vercel afterwards does nothing.
+- *Change your password:* sign in and use **Account → Change your password** in the admin panel.
+- *Forgotten password, or a new username:* add `ADMIN_RESET` = `yes` with `ADMIN_USERNAME` and `ADMIN_PASSWORD` (and `ADMIN_ROLE` = `owner` for a new owner account, and `ADMIN_REMOVE` = the old username to delete it), then redeploy. The production build sets that account's password, or creates it, and signs the account out everywhere. It can never remove the last owner. **Then delete those variables again**, because the reset is meant to be used once. (If one is left on, a repeat deploy with the same password changes nothing.)
+- Someone who can edit your Vercel settings can do this, which is why two-step sign-in on Vercel matters.
+
+After a deploy, check `/api/health` (it says `{"ok":true}` when the database answers), `/api/admin/login` and one photo upload.
+
+A later change that adds a migration is applied by the next production build, before the new version goes live. A new public file at the top level (`robots.txt`, say) needs a line in `tools/build-public.mjs`.
 
 ## Before launch
 
@@ -218,4 +252,4 @@ Never upload the `server/` folder to a static file host, and never commit `.env`
 - Write a privacy policy and terms of service. The site only has shipping and refund policies. This matters more now that the backend **stores customers' names, phone numbers and addresses**, and the activity log stores admins' IP addresses. Decide how long you keep them. An owner can erase the customer's details from a delivered or cancelled order. Nothing is erased automatically.
 - Use a long, unique admin password, such as a few unrelated words. Ones built from the shop's name, “password” or number runs are refused.
 - Turn on two-step sign-in for GitHub, Vercel, the shop's email and WhatsApp. Whoever gets into one of these can change the shop or take its orders.
-- On Vercel, [`vercel.json`](vercel.json) sends the security headers. Change it together with `server/src/headers.js` (a test compares them). A host that cannot send headers, such as GitHub Pages, leaves only the `<meta>` policy in the pages, which does not stop other sites framing the shop.
+- On Vercel, [`vercel.json`](vercel.json) sends the security headers for what Vercel serves; the app sends its own for the rest. Change it together with `server/src/headers.js` (a test compares them). A host that cannot send headers, such as GitHub Pages, leaves only the `<meta>` policy in the pages, which does not stop other sites framing the shop.

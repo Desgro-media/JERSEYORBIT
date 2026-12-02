@@ -12,6 +12,7 @@ export const SESSION_HOURS = 12; // signed out after this long, however busy
 export const IDLE_MINUTES = 60; // and after this long without doing anything
 export const MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 200;
+export const MAX_USERNAME = 80;
 export const ROLES = ['owner', 'staff'];
 // what a guesser tries first. Without these, a password must still have MIN_OWN characters of its own.
 const GUESSABLE = /password|passw0rd|jerseyorbit|qwerty|12345678|87654321|letmein|iloveyou|welcome|admin/g;
@@ -40,7 +41,9 @@ const needsRehash = (stored) => stored.split('$').slice(1, 4).join() !== [COST.N
 export function passwordProblem(password, username) {
   if (password.length < MIN_PASSWORD) return `Password: at least ${MIN_PASSWORD} characters.`;
   if (password.length > MAX_PASSWORD) return `Password: at most ${MAX_PASSWORD} characters.`;
-  if (username && password.toLowerCase().includes(username)) return 'Password: it must not contain the username.';
+  // an email address as the username: the part before the @ counts as the username too
+  const own = username && [username, username.split('@')[0]].filter((part, i) => part && (i === 0 || part.length >= 4));
+  if (own?.some((part) => password.toLowerCase().includes(part))) return 'Password: it must not contain the username.';
   if (new Set(password).size < 5) return 'Password: too simple. Use more different characters.';
   // spaces and punctuation are ignored here, so "Jersey Orbit 2026!" counts as the shop's name
   if (password.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '').replace(GUESSABLE, '').length < MIN_OWN) {
@@ -120,12 +123,15 @@ export async function changePassword(db, by, currentPassword, newPassword) {
 
 const COMMAND_LINE = { username: 'command line' };
 const tidyUsername = (username) => String(username).trim().toLowerCase();
+// a name, or an email address. The same rule is in the database (migration 006).
+const USERNAME = /^[a-z0-9._+-]+(@[a-z0-9.-]+)?$/;
+export const validUsername = (name) => name.length >= 3 && name.length <= MAX_USERNAME && USERNAME.test(name);
 const countOwners = async (c) => (await c.query("SELECT count(*) AS n FROM admins WHERE role = 'owner'")).rows[0].n;
 
 /** creates an admin, or sets a new password (and role, if given) for an existing one and signs them out everywhere */
 export async function upsertAdmin(db, username, password, role) {
   const name = tidyUsername(username);
-  if (!/^[a-z0-9._-]{3,40}$/.test(name)) throw new Error('Username: 3 to 40 characters, using letters, numbers, dot, dash or underscore.');
+  if (!validUsername(name)) throw new Error(`Username: a name or an email address, 3 to ${MAX_USERNAME} characters, using letters, numbers, dot, dash, underscore or plus.`);
   const problem = passwordProblem(String(password), name);
   if (problem) throw new Error(problem);
   if (role && !ROLES.includes(role)) throw new Error('Role: owner or staff.');

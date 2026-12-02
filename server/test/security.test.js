@@ -593,13 +593,12 @@ describe('what a visitor can try (change the id, upload a non-photo, edit the sa
   });
 });
 
-describe('the live shop on static hosting (clickjacking, CSP headers, public bucket)', () => {
+describe('the live shop on Vercel (clickjacking, CSP headers, what is published)', () => {
   const vercel = async () => JSON.parse(await fs.readFile(path.join(ROOT, 'vercel.json'), 'utf8'));
   const parse = (policy) => Object.fromEntries(policy.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(' ')]));
 
-  test('it sends every page the same protections as the backend', async () => {
+  test('it sends every page it serves the same protections as the backend', async () => {
     const rules = (await vercel()).headers;
-    assert.deepEqual(rules.map((r) => r.source), ['/(.*)']);
     const sent = Object.fromEntries(rules[0].headers.map((h) => [h.key.toLowerCase(), h.value]));
     const backend = await call('GET', '/');
     for (const name of ['x-frame-options', 'x-content-type-options', 'referrer-policy']) assert.equal(sent[name].toLowerCase(), backend.headers[name].toLowerCase(), name);
@@ -610,9 +609,50 @@ describe('the live shop on static hosting (clickjacking, CSP headers, public buc
     assert.deepEqual(parse(sent['content-security-policy']), wanted, 'change vercel.json and server/src/headers.js together');
   });
 
-  test('it publishes only the pages and assets: no backend, notes or tools', async () => {
+  test('Vercel’s headers go on what Vercel serves, and never on what the app answers (which sends its own)', async () => {
+    const { headers } = await vercel();
+    const staticFiles = new RegExp(`^${headers[0].source}$`);
+    // two policies on one answer would both apply, and the stricter shop rules would break the admin panel
+    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/checkout.html', '/assets/js/data.js']) {
+      assert.ok(!staticFiles.test(url), `${url} is answered by the app`);
+    }
+    for (const url of ['/', '/shop.html', '/404.html', '/assets/css/main.css', '/assets/js/core.js', '/assets/img/logo.svg', '/no/such/page']) {
+      assert.ok(staticFiles.test(url), `${url} is served by Vercel`);
+    }
+  });
+
+  test('everything the app answers is sent to it', async () => {
+    const { rewrites } = await vercel();
+    assert.deepEqual(
+      rewrites.map((r) => r.source),
+      ['/api/:path*', '/admin', '/admin/:path*', '/uploads/:name', '/assets/js/data.js', '/checkout.html']
+    );
+    assert.ok(rewrites.every((r) => r.destination === '/api/index'));
+    const entry = await import('../../api/index.mjs');
+    assert.equal(typeof entry.default, 'function');
+  });
+
+  test('it serves only public/, which holds the pages and assets and none of the app', async () => {
+    const config = await vercel();
+    assert.equal(config.outputDirectory, 'public');
+    assert.equal(config.buildCommand, 'node tools/vercel-build.mjs'); // collects public/, then prepares the database on production builds
+    await import('../../tools/build-public.mjs'); // the part of the build that makes public/
+    const PUBLIC = path.join(ROOT, 'public');
+    const top = (await fs.readdir(PUBLIC)).sort();
+    assert.deepEqual(top, ['404.html', 'about.html', 'assets', 'cart.html', 'contact.html', 'faq.html', 'index.html', 'policies.html', 'product.html', 'reviews.html', 'shop.html', 'track.html']);
+    const everything = await fs.readdir(PUBLIC, { recursive: true });
+    assert.ok(!everything.includes(path.join('assets', 'js', 'data.js')), 'the app answers data.js');
+    assert.ok(everything.includes(path.join('assets', 'js', 'core.js')));
+    for (const name of everything) assert.doesNotMatch(name, /(^|[\\/])(server|specs|tools|api|\.env[^\\/]*|\.git)([\\/]|$)/, name);
+    assert.match(await fs.readFile(path.join(PUBLIC, '404.html'), 'utf8'), /<base href="\/">/);
+  });
+
+  test('the function gets the files it reads, and only the files it needs are uploaded', async () => {
+    const { functions } = await vercel();
+    const { includeFiles } = functions['api/index.mjs'];
+    for (const wanted of ['server/admin/**', 'assets/js/config.js', 'assets/js/core.js', 'checkout.html', '404.html']) assert.ok(includeFiles.includes(wanted), wanted);
     const rules = (await fs.readFile(path.join(ROOT, '.vercelignore'), 'utf8')).split(/\r?\n/).filter((l) => l && !l.startsWith('#'));
-    assert.deepEqual(rules, ['/*', '!/assets', '!/*.html', '!/vercel.json']);
+    assert.deepEqual(rules, ['/*', '!/api', '!/assets', '!/*.html', '!/server', '!/tools', '!/vercel.json', '/server/test', '/server/.env*', '/server/uploads', '/tools/*', '!/tools/build-public.mjs', '!/tools/vercel-build.mjs']);
   });
 });
 
@@ -703,7 +743,8 @@ describe('the code base (secrets, command injection, packages, SRI)', () => {
 
   test('only the expected packages, all from the npm registry with integrity hashes (slopsquatting)', async () => {
     const pkg = JSON.parse(await read(path.join(ROOT, 'server', 'package.json')));
-    const approved = ['@fastify/compress', '@fastify/cookie', '@fastify/helmet', '@fastify/multipart', '@fastify/rate-limit', '@fastify/static', 'fastify', 'pg', 'sharp'];
+    // @vercel/blob and @vercel/functions are Vercel's own packages (github.com/vercel/storage and github.com/vercel/vercel, published by Vercel's release bot)
+    const approved = ['@fastify/compress', '@fastify/cookie', '@fastify/helmet', '@fastify/multipart', '@fastify/rate-limit', '@fastify/static', '@vercel/blob', '@vercel/functions', 'fastify', 'pg', 'sharp'];
     assert.deepEqual(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort(), approved,
       'A package was added or removed. Before listing a new one here, check on npmjs.com that it is the real one: its publisher, source repository, age and downloads.');
     const lock = JSON.parse(await read(path.join(ROOT, 'server', 'package-lock.json')));

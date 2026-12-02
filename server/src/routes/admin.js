@@ -2,7 +2,7 @@
    A route marked `config: { owner: true }` also needs the owner role. */
 import multipart from '@fastify/multipart';
 import { AUDIT_AREAS, listAudit, record } from '../audit.js';
-import { changePassword, login, logout, revokeOtherSessions, sessionAdmin, MAX_PASSWORD, SESSION_HOURS } from '../auth.js';
+import { changePassword, login, logout, revokeOtherSessions, sessionAdmin, MAX_PASSWORD, MAX_USERNAME, SESSION_HOURS } from '../auth.js';
 import { buildCatalog } from '../catalog.js';
 import { createCollection, deleteCollection, listCollections, updateCollection } from '../collections.js';
 import { dashboard, DASHBOARD_DAYS } from '../dashboard.js';
@@ -71,7 +71,7 @@ const bannerBody = body(
   ['version', 'slideshow', 'pictures']
 );
 
-export default async function adminRoutes(app, { db, env, catalog, gateway }) {
+export default async function adminRoutes(app, { db, env, catalog, gateway, storage }) {
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 } });
 
   const cookieOptions = { path: '/api/admin', httpOnly: true, sameSite: 'strict', secure: env.production };
@@ -119,7 +119,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
   /* ---------- sign in and your own account ---------- */
   app.post(
     '/login',
-    { config: { open: true, rateLimit: { max: 8, timeWindow: '15 minutes' } }, schema: { body: body({ username: text(40), password: text(MAX_PASSWORD) }, ['username', 'password']) } },
+    { config: { open: true, rateLimit: { max: 8, timeWindow: '15 minutes' } }, schema: { body: body({ username: text(MAX_USERNAME), password: text(MAX_PASSWORD) }, ['username', 'password']) } },
     async (request, reply) => {
       const result = await login(db, request.body.username, request.body.password);
       if (!result.ok) {
@@ -223,7 +223,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
   /** save, delete uploads nothing uses any more, and rebuild the shop's catalog */
   const afterStorefront = async ({ removed }) => {
     catalog.invalidate();
-    await removeImageFiles(removed, env.uploadDir);
+    await removeImageFiles(removed, storage);
     return storefront();
   };
 
@@ -281,7 +281,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
 
   app.delete('/collections/:key', { config: { owner: true }, schema: { params: keyParams } }, async (request) => {
     const { collections, removed } = changed(await deleteCollection(db, request.params.key, by(request)));
-    await removeImageFiles(removed, env.uploadDir);
+    await removeImageFiles(removed, storage);
     return collections;
   });
 
@@ -330,7 +330,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
 
   app.delete('/products/:id', { config: { owner: true }, schema: { params: idParams } }, async (request) => {
     const { removed } = changed(await deleteProduct(db, request.params.id, by(request)));
-    await removeImageFiles(removed, env.uploadDir); // only after the deletion is saved
+    await removeImageFiles(removed, storage); // only after the deletion is saved
     return { ok: true };
   });
 
@@ -355,7 +355,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
       // deleting needs the owner, whichever way it is asked for
       if (request.body.action === 'delete') await requireOwner(request);
       const { removed, ...result } = changed(await bulkProducts(db, request.body, by(request)));
-      await removeImageFiles(removed, env.uploadDir);
+      await removeImageFiles(removed, storage);
       return result;
     }
   );
@@ -366,11 +366,11 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
     if (!request.isMultipart()) throw invalid('Choose a photo to upload.');
     const part = await request.file();
     if (!part) throw invalid('Choose a photo to upload.');
-    const image = await saveImage(await part.toBuffer(), env.uploadDir, sizes);
+    const image = await saveImage(await part.toBuffer(), storage, sizes);
     try {
       return await keep(image);
     } catch (err) {
-      await removeImageFiles([image.small, image.large], env.uploadDir);
+      await removeImageFiles([image.small, image.large], storage);
       throw err;
     }
   }
@@ -395,7 +395,7 @@ export default async function adminRoutes(app, { db, env, catalog, gateway }) {
   app.delete('/products/:id/images/:imageId', { schema: { params: body({ id, imageId: id }, ['id', 'imageId']) } }, async (request) => {
     const { product, removed } = await removeImage(db, request.params.id, request.params.imageId, by(request));
     catalog.invalidate();
-    await removeImageFiles(removed, env.uploadDir);
+    await removeImageFiles(removed, storage);
     return product;
   });
 }

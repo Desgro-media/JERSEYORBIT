@@ -1,6 +1,6 @@
 /* One product: add it, or change anything about it. */
 import { $, $$, api, busy, esc, isOwner, nav, photoSrc, plural, toast, unsaved, view } from './lib.js';
-import { dropHtml, MAX_PHOTOS, photoProblem, photosHtml, wireDrop, wirePhotos } from './photos.js';
+import { dropHtml, MAX_PHOTOS, photoProblem, photosHtml, shrinkForUpload, wireDrop, wirePhotos } from './photos.js';
 import { titled } from './help.js';
 
 const blank = () => ({
@@ -187,7 +187,7 @@ export default async function productEditor(draw, params, id) {
 
   const upload = async (productId, file) => {
     const data = new FormData();
-    data.append('photo', file);
+    data.append('photo', await shrinkForUpload(file));
     return api('POST', `/products/${productId}/images`, data);
   };
 

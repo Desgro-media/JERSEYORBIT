@@ -1,17 +1,20 @@
 /* Serves the storefront and the admin screens. Only the listed pages and folders are reachable:
-   the repository folder itself is never served, so .env, .git and the server code stay private. */
+   the repository folder itself is never served, so .env, .git and the server code stay private.
+   On Vercel the pages and assets are served by Vercel itself (see tools/build-public.mjs), so only the parts
+   that need this app are left: the catalog, the checkout page, the admin screens and the photos. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import { ADMIN_DIR, ROOT } from '../env.js';
 import { adminPolicy, checkoutPolicy, policyText, CHECKOUT_PERMISSIONS_POLICY } from '../headers.js';
+import { PHOTO_NAME } from '../storage.js';
 
 const PAGES = ['index', 'shop', 'product', 'cart', 'checkout', 'about', 'contact', 'faq', 'track', 'reviews', 'policies', '404'];
-// the only files the upload folder gives out: the names images.js creates
-const PHOTO_NAME = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(480|768|1200|1920)\.webp$/;
+// the checkout page stays with the app on Vercel: only the app knows whether online payments are on
+const APP_PAGES = ['checkout'];
 
-export default async function siteRoutes(app, { env, catalog, gateway }) {
-  await fs.mkdir(env.uploadDir, { recursive: true });
+export default async function siteRoutes(app, { env, catalog, gateway, storage }) {
+  await storage.prepare();
 
   const adminCsp = adminPolicy(env.production);
   const checkoutCsp = policyText(checkoutPolicy(env.production));
@@ -22,27 +25,44 @@ export default async function siteRoutes(app, { env, catalog, gateway }) {
     }
   });
 
-  const ASSETS = path.join(ROOT, 'assets');
-  await app.register(fastifyStatic, {
-    root: ASSETS,
-    prefix: '/assets/',
-    index: false,
-    cacheControl: false,
-    setHeaders(reply, file) {
-      // photos and fonts rarely change; styles and scripts must be checked after each deploy
-      reply.header('cache-control', /\.(webp|jpe?g|png|woff2)$/i.test(file) ? 'public, max-age=604800' : 'no-cache');
-    },
-  });
+  if (env.vercel) {
+    // only adds reply.sendFile, for the checkout page; no route
+    await app.register(fastifyStatic, { root: ROOT, serve: false });
+  } else {
+    await app.register(fastifyStatic, {
+      root: path.join(ROOT, 'assets'),
+      prefix: '/assets/',
+      index: false,
+      cacheControl: false,
+      setHeaders(reply, file) {
+        // photos and fonts rarely change; styles and scripts must be checked after each deploy
+        reply.header('cache-control', /\.(webp|jpe?g|png|woff2)$/i.test(file) ? 'public, max-age=604800' : 'no-cache');
+      },
+    });
+  }
+
   // uploaded photos get a new random name each time, so a browser may keep them for good
-  await app.register(fastifyStatic, {
-    root: env.uploadDir,
-    prefix: '/uploads/',
-    index: false,
-    decorateReply: false,
-    maxAge: '365d',
-    immutable: true,
-    allowedPath: (pathname) => PHOTO_NAME.test(pathname),
-  });
+  if (storage.kind === 'disk') {
+    await app.register(fastifyStatic, {
+      root: storage.dir,
+      prefix: '/uploads/',
+      index: false,
+      decorateReply: false,
+      maxAge: '365d',
+      immutable: true,
+      allowedPath: (pathname) => PHOTO_NAME.test(pathname.slice(1)),
+    });
+  } else {
+    // no disk: the photos are in a store, and are handed on from here under the shop's own address
+    app.get('/uploads/:name', async (request, reply) => {
+      const photo = await storage.open(request.params.name);
+      if (!photo) return reply.callNotFound();
+      reply.type('image/webp').header('cache-control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+      if (photo.size) reply.header('content-length', photo.size);
+      return reply.send(photo.stream);
+    });
+  }
+
   // checked on every load, so an updated admin panel is never mixed with old cached files
   await app.register(fastifyStatic, {
     root: ADMIN_DIR,
@@ -68,8 +88,8 @@ export default async function siteRoutes(app, { env, catalog, gateway }) {
   });
 
   const sendPage = (reply, name) => reply.header('cache-control', 'no-cache').sendFile(`${name}.html`, ROOT, { cacheControl: false });
-  app.get('/', (request, reply) => sendPage(reply, 'index'));
-  for (const name of PAGES) app.get(`/${name}.html`, (request, reply) => sendPage(reply, name));
+  if (!env.vercel) app.get('/', (request, reply) => sendPage(reply, 'index'));
+  for (const name of env.vercel ? APP_PAGES : PAGES) app.get(`/${name}.html`, (request, reply) => sendPage(reply, name));
 
   app.setNotFoundHandler(async (request, reply) => {
     if (request.url.startsWith('/api/')) return reply.code(404).send({ error: 'NOT_FOUND', message: 'There is nothing at this address.' });

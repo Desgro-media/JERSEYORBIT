@@ -20,6 +20,7 @@ try {
   console.log(`\nThe database login “${APP_ROLE}” is ready. Now set these in server/.env (or your host's settings):\n`);
   console.log(`DATABASE_URL=${url}`);
   console.log('DATABASE_OWNER_URL=<the connection you just used, needed for migrations and admin:create>\n');
+  console.log('On Vercel with the Neon integration, DATABASE_URL belongs to the integration. Give the website this login as APP_DATABASE_URL instead.\n');
   if (!chosen) console.log('This password is shown only now. Running the command again sets a new one.');
 } catch (err) {
   console.error(err.message);

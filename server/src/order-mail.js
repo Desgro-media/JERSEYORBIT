@@ -120,8 +120,9 @@ export function paidEmail(found) {
 /**
  * `settings` is env.brevo, or null to send nothing. `shopEmail` is the sender and the recipient unless
  * the settings name others. `placed` and `paid` return at once; `idle()` waits for the sending.
+ * `keepAlive` is for a host that stops the app once it has answered (Vercel's waitUntil).
  */
-export function createOrderMail({ db, settings, shopEmail, log }) {
+export function createOrderMail({ db, settings, shopEmail, log, keepAlive }) {
   if (!settings) return { on: false, placed() {}, paid() {}, idle: async () => {} };
   const send = createBrevo(settings);
   const from = settings.from || shopEmail;
@@ -158,6 +159,7 @@ export function createOrderMail({ db, settings, shopEmail, log }) {
       .catch((err) => log.error({ reason: err.message }, 'order email failed'))
       .finally(() => sending.delete(job));
     sending.add(job);
+    keepAlive?.(job); // a host that freezes the app after the answer must wait for the email
   }
 
   return {

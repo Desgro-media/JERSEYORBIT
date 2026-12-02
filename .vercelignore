@@ -1,9 +1,19 @@
-# The live shop on Vercel is static files, and Vercel publishes everything it is given.
-# So only what is listed here goes up. Everything else stays off the website: the backend,
-# the design notes, the tools, and any folder added later.
-# A new public file at the top level (robots.txt, say) needs its own "!/name" line.
-# If the backend is ever run on Vercel, it needs /server listed here too.
+# What is uploaded to Vercel. Only what the build and the function need goes up: the pages, the assets,
+# the app (api/ and server/) and the build script. The design notes, the other tools and the tests stay here.
+# What Vercel serves as files comes only from public/, which tools/build-public.mjs fills with the pages and
+# assets, so nothing listed here can be reached as a file. A new public file at the top level (robots.txt,
+# say) needs a line in tools/build-public.mjs.
 /*
+!/api
 !/assets
 !/*.html
+!/server
+!/tools
 !/vercel.json
+/server/test
+# private files on this computer, which a "vercel deploy" from here would otherwise upload (a Git deploy never has them)
+/server/.env*
+/server/uploads
+/tools/*
+!/tools/build-public.mjs
+!/tools/vercel-build.mjs
