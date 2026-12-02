@@ -37,5 +37,16 @@ export default async function handler(req, res) {
     res.end(JSON.stringify({ error: 'SERVER_ERROR', message: 'The shop is temporarily unavailable. Please try again in a moment.' }));
     return;
   }
-  app.server.emit('request', req, res);
+  try {
+    app.server.emit('request', req, res);
+  } catch (err) {
+    // the request could not even be handed to the app: log why, and answer plainly
+    console.error('The shop failed to take a request:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.setHeader('cache-control', 'no-store');
+    }
+    res.end(JSON.stringify({ error: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' }));
+  }
 }
