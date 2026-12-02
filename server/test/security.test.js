@@ -625,9 +625,15 @@ describe('the live shop on Vercel (clickjacking, CSP headers, what is published)
     const { rewrites } = await vercel();
     assert.deepEqual(
       rewrites.map((r) => r.source),
-      ['/api/:path*', '/admin', '/admin/:path*', '/uploads/:name', '/assets/js/data.js', '/checkout.html']
+      ['/api/(.*)', '/admin', '/admin/(.*)', '/uploads/:name', '/assets/js/data.js', '/checkout.html']
     );
     assert.ok(rewrites.every((r) => r.destination === '/api/index'));
+    // the same matching Vercel does, for the kinds of address used: ":name" is one path segment, "(.*)" is anything
+    const sent = (url) => rewrites.some((r) => new RegExp(`^${r.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(url));
+    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/assets/js/data.js', '/checkout.html']) {
+      assert.ok(sent(url), `${url} must reach the app`);
+    }
+    for (const url of ['/', '/shop.html', '/assets/js/core.js', '/assets/css/main.css']) assert.ok(!sent(url), `${url} is served by Vercel`);
     const entry = await import('../../api/index.mjs');
     assert.equal(typeof entry.default, 'function');
   });
