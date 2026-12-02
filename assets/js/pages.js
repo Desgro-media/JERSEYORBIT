@@ -1,4 +1,4 @@
-/* Jersey Orbit — content pages: cart, checkout, about, contact, faq, track, reviews, policies, 404 */
+/* Jersey Orbit — content pages: cart, checkout, about, contact, faq, track, reviews, policies (shipping, refund, privacy, terms), 404 */
 (function () {
   'use strict';
   const JO = window.JO,
@@ -223,14 +223,24 @@
 
   /* ---------- policies ---------- */
   R.policies = () => {
-    const T = { shipping: 'Shipping Policy', refund: 'Return & Refund Policy' };
+    const T = { shipping: 'Shipping Policy', refund: 'Return & Refund Policy', privacy: 'Privacy Policy', terms: 'Terms of Service' };
     const asked = new URLSearchParams(location.search).get('p');
-    // only the two names above: "constructor" and the like exist on every object
+    // only the names above: "constructor" and the like exist on every object
     const key = Object.prototype.hasOwnProperty.call(T, asked) ? asked : 'shipping';
     document.title = `${T[key]} — Jersey Orbit`;
+    // the owner's own text (from the admin panel) when there is one, otherwise the original in policies.js
+    const original = (window.JO_POLICIES || {})[key] || {};
+    const edited = (JO.data.policies || {})[key];
+    const text = (edited && edited.text) || original.text;
+    const updated = new Date(`${(edited && edited.updated) || original.updated}T12:00:00`);
+    const date = Number.isNaN(updated.getTime()) ? '' : updated.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
     main.innerHTML = `<div class="wrap">${phead(T[key], '', T[key])}
       <div class="ptabs">${Object.entries(T).map(([k, v]) => `<a class="chip${k === key ? ' is-on' : ''}" href="policies.html?p=${k}">${esc(v)}</a>`).join('')}</div>
-      <div class="rte prose" style="padding-bottom:clamp(40px,6vw,90px)">${(window.JO_CONTENT || {})[key] || '<p>This policy is not available right now.</p>'}</div></div>`;
+      ${date ? `<p class="policy__date">Last updated: ${esc(date)}</p>` : ''}
+      <div class="rte prose policy" data-policy style="padding-bottom:clamp(40px,6vw,90px)"></div></div>`;
+    const body = $('[data-policy]', main);
+    if (text && window.JO_POLICY_TEXT) body.appendChild(window.JO_POLICY_TEXT.render(text));
+    else body.innerHTML = '<p>This policy is not available right now.</p>';
   };
 
   /* ---------- checkout ---------- */
@@ -338,7 +348,7 @@
           <p data-co-paynote style="${NOTE_STYLE}">Razorpay handles online payments, so your card, UPI and bank details never reach this website.</p>`
               : `<button class="btn btn--block" type="submit">${ic('whatsapp')} Send order on WhatsApp</button>`
           }
-          <p style="${NOTE_STYLE}">We use these details to process and deliver your order.</p>
+          <p style="${NOTE_STYLE}">We use these details to process and deliver your order. By ordering you agree to our <a href="policies.html?p=terms" style="text-decoration:underline">Terms of Service</a> and <a href="policies.html?p=privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
         </form>
         <aside class="summary" aria-label="Your order"><h2>Your order</h2>
           <ul class="co-lines">${mode.summary}</ul>

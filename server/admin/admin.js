@@ -6,6 +6,7 @@ import activity from './js/activity.js';
 import collections from './js/collections.js';
 import dashboard from './js/dashboard.js';
 import { orderDetail, orderList } from './js/orders.js';
+import policies from './js/policies.js';
 import productEditor from './js/product-editor.js';
 import productList from './js/products.js';
 import storefront from './js/storefront.js';
@@ -23,6 +24,7 @@ function pickScreen(section, id) {
   if (section === 'collections') return collections;
   if (section === 'storefront') return storefront;
   if (section === 'wildcard') return wildcard;
+  if (section === 'policies') return policies;
   if (section === 'activity' && isOwner()) return activity;
   if (section === 'account') return account;
   return dashboard;

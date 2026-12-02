@@ -32,7 +32,8 @@ window.JO_CONFIG = {
   // (socks don't count). Set it to 0 to switch the offer off.
   // The order server reads these two numbers from this file too, so the fee on screen and on the order match.
   // If you change these or the delivery days, also update the text that spells them out: `announcements` and
-  // `faq` below, home.js, pages.js (order tracking), index.html and the shipping policy.
+  // `faq` below, home.js, pages.js (order tracking), index.html and the shipping policy (its original text is in
+  // policies.js; the owner can also edit it in the admin panel, under Policies).
   shippingFee: 49,
   freeShippingJerseys: 3,
 

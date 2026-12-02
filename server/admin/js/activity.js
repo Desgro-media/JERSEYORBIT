@@ -2,7 +2,7 @@
 import { api, chips, esc, pager, pastLastPage, when } from './lib.js';
 import { titled } from './help.js';
 
-const AREAS = [['', 'All'], ['auth', 'Sign-ins'], ['product', 'Products'], ['photo', 'Photos'], ['collection', 'Collections'], ['order', 'Orders'], ['payment', 'Payments'], ['storefront', 'Storefront'],['wildcard', 'Wildcard'], ['admin', 'Accounts']];
+const AREAS = [['', 'All'], ['auth', 'Sign-ins'], ['product', 'Products'], ['photo', 'Photos'], ['collection', 'Collections'], ['order', 'Orders'], ['payment', 'Payments'], ['storefront', 'Storefront'],['wildcard', 'Wildcard'], ['policy', 'Policies'], ['admin', 'Accounts']];
 
 /** a link to what an entry is about, when there is a screen for it */
 function link(entry) {

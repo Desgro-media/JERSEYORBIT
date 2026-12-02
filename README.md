@@ -38,6 +38,7 @@ There is no default admin account. Run `npm run admin:create` again to reset a p
 | **Dashboard** | See what needs doing (refunds due, late dispatch, unpaid or waiting orders), latest orders, wildcard places, stock, and sales over 7, 30 or 90 days with charts, top jerseys, sizes and delivery areas. |
 | **Storefront** | Upload a new home page banner, describe it and choose what it opens, or go back to the website’s own. Switch **Slideshow** on or off, and add, reorder or remove up to 6 pictures. With it off, only the first shows and the rest are kept. Change the thumbnail of every catalog category: upload a photo, pick one from a product, or leave it automatic. |
 | **Wildcard** | Take orders, show “coming soon” or hide it. Set the price, places per day, and which jerseys can be picked (owner only). |
+| **Policies** | Read and edit the Shipping, Return & Refund, Privacy and Terms pages (owner only to change). Each starts as the original text in [`assets/js/policies.js`](assets/js/policies.js); a saved change replaces it on the website within a minute, and **Restore the original text** undoes it. The text is plain, with `## headings`, `- bullets`, `**bold**` and `[links](https://…)`, and a preview beside it. Nothing typed there can become HTML or script. |
 | **Products** | Search, filter (on website, hidden, sold out, low stock), sort. Add a jersey with its photos and publish it in one step. Change its name, details, sizes, prices, stock, photos, collections and web address. Duplicate it, move it in the "Featured" order, or delete it. |
 | **Bulk changes** | Select several products to show or hide them, set a price, take a percentage off, end a sale, mark sold out or back on sale, add to or remove from a collection, move to the top, or delete. |
 | **Collections** | Add your own categories. Each one appears in the shop menu once it has a product on the website. The built-in ones are named in `config.js`. |
@@ -153,7 +154,7 @@ They go from and to the shop's email in `config.js` (`jerseyorbit@gmail.com`). `
 
 - An email never delays or cancels an order. A failed one is retried, then listed in **Activity > Orders**. The admin panel is the full record.
 - **No email** is sent for delivery outside India, or for orders sent only on WhatsApp because there is no backend (a static host, or the Vercel site before its backend is set up).
-- Each email holds the customer's name, phone and address, so Brevo and the inbox keep a copy. **Erasing** an order in the admin panel does not delete the emails. Say so in the privacy policy.
+- Each email holds the customer's name, phone and address, so Brevo and the inbox keep a copy. **Erasing** an order in the admin panel does not delete the emails. The Privacy Policy says so.
 - Every saved order sends one email, fake ones too, and they count towards your Brevo plan's sending limit.
 
 ## Stock
@@ -249,7 +250,7 @@ A later change that adds a migration is applied by the next production build, be
 ## Before launch
 
 - Replace the placeholder size chart in `config.js` with real garment measurements.
-- Write a privacy policy and terms of service. The site only has shipping and refund policies. This matters more now that the backend **stores customers' names, phone numbers and addresses**, and the activity log stores admins' IP addresses. Decide how long you keep them. An owner can erase the customer's details from a delivered or cancelled order. Nothing is erased automatically.
+- Read the four policies (footer links, edited in the admin panel under **Policies**). The Shipping and Return & Refund texts are the store's own wording; the Privacy Policy and Terms of Service are drafts written from how this shop works, and are not legal advice. Check them (ideally with a legal adviser) and keep them true: if you add analytics or change where data is kept, or change the shipping fee or delivery days, update the text. The backend **stores customers' names, phone numbers and addresses**, and the activity log stores admins' IP addresses. An owner can erase the customer's details from a delivered or cancelled order. Nothing is erased automatically.
 - Use a long, unique admin password, such as a few unrelated words. Ones built from the shop's name, “password” or number runs are refused.
 - Turn on two-step sign-in for GitHub, Vercel, the shop's email and WhatsApp. Whoever gets into one of these can change the shop or take its orders.
 - On Vercel, [`vercel.json`](vercel.json) sends the security headers for what Vercel serves; the app sends its own for the rest. Change it together with `server/src/headers.js` (a test compares them). A host that cannot send headers, such as GitHub Pages, leaves only the `<meta>` policy in the pages, which does not stop other sites framing the shop.

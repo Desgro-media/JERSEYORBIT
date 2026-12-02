@@ -7,7 +7,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60,
-      "includeFiles": "{server/admin/**,assets/js/config.js,assets/js/core.js,checkout.html,404.html}"
+      "includeFiles": "{server/admin/**,assets/js/config.js,assets/js/core.js,assets/js/policies.js,checkout.html,404.html}"
     }
   },
   "rewrites": [

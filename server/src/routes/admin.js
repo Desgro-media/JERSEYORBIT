@@ -15,6 +15,7 @@ import {
   orderImages, removeImage, updateProduct, BULK_ACTIONS, PRODUCT_FILTERS, PRODUCT_MOVES, PRODUCT_SORTS,
 } from '../products.js';
 import { addSiteImage, listProductPhotos, resetHero, saveHero, saveThumbnail, storefrontState, MAX_PICTURES } from '../storefront.js';
+import { listPolicies, restorePolicy, savePolicy, MAX_POLICY_CHARS, POLICY_KEYS } from '../policies.js';
 import { repickJersey, saveWildcard, wildcardAdmin, MAX_DAILY, MODES } from '../wildcard.js';
 
 const COOKIE = 'jo_admin';
@@ -267,6 +268,28 @@ export default async function adminRoutes(app, { db, env, catalog, gateway, stor
       return wildcardAdmin(db);
     }
   );
+
+  /* ---------- policies ---------- */
+  const policyParams = body({ key: choice(POLICY_KEYS) }, ['key']);
+
+  app.get('/policies', async () => listPolicies(db));
+
+  // only an owner can change what the shop promises its customers
+  app.put(
+    '/policies/:key',
+    { config: { owner: true }, schema: { params: policyParams, body: body({ text: { type: 'string', maxLength: MAX_POLICY_CHARS * 2 }, version }, ['text', 'version']) } },
+    async (request) => {
+      await savePolicy(db, request.params.key, request.body, by(request));
+      catalog.invalidate();
+      return listPolicies(db);
+    }
+  );
+
+  app.post('/policies/:key/restore', { config: { owner: true }, schema: { params: policyParams, body: body({ version }, ['version']) } }, async (request) => {
+    await restorePolicy(db, request.params.key, request.body.version, by(request));
+    catalog.invalidate();
+    return listPolicies(db);
+  });
 
   /* ---------- collections ---------- */
   app.get('/collections', async () => listCollections(db));

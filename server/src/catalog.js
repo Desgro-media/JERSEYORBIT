@@ -2,6 +2,7 @@
    assets/js/data.js, so the website's catalog code works with either one. */
 import crypto from 'node:crypto';
 import { menuCollections } from './collections.js';
+import { policyFeed } from './policies.js';
 import { storefrontFeed } from './storefront.js';
 import { publicSettings, readWildcard } from './wildcard.js';
 
@@ -25,7 +26,7 @@ const SQL = `
    WHERE p.is_published
    ORDER BY p.sort_order, p.id`;
 
-/** `extras: false` leaves out what the admin chose (banner, thumbnails, wildcard) */
+/** `extras: false` leaves out what the admin chose (banner, thumbnails, wildcard, policies) */
 export async function buildCatalog(db, { now = Date.now(), extras = true } = {}) {
   const { rows } = await db.query(SQL);
   const collections = { all: 0 };
@@ -58,7 +59,9 @@ export async function buildCatalog(db, { now = Date.now(), extras = true } = {})
   // categories: collections made in the admin panel, which config.js does not know about
   const catalog = { generated, cdn: '', collections, categories: await menuCollections(db, collections), products };
   if (!extras) return catalog;
-  return { ...catalog, ...(await storefrontFeed(db)), wildcard: publicSettings(await readWildcard(db)) };
+  // the policies are only sent once the owner has changed one: until then the shop uses the originals in policies.js
+  const policies = await policyFeed(db);
+  return { ...catalog, ...(await storefrontFeed(db)), wildcard: publicSettings(await readWildcard(db)), ...(policies && { policies }) };
 }
 
 /** `payOnline` tells the shop to offer online payment. Without it (static hosting, no keys) it doesn't. */

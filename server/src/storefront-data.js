@@ -14,6 +14,7 @@ function readWindowGlobal(file, name) {
 
 const CONFIG_FILE = path.join(ROOT, 'assets', 'js', 'config.js');
 let cached = null;
+let cachedPolicies = null;
 
 /** assets/js/config.js, re-read whenever the file changes, so fees on screen and on orders stay equal. */
 export function shopConfig() {
@@ -34,4 +35,13 @@ export function storefrontCode(data) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file, timeout: 5000 });
   }
   return window.JO;
+}
+
+const POLICIES_FILE = path.join(ROOT, 'assets', 'js', 'policies.js');
+
+/** assets/js/policies.js: the original text of each policy, by key, re-read whenever the file changes */
+export function policyDefaults() {
+  const mtime = fs.statSync(POLICIES_FILE).mtimeMs;
+  if (!cachedPolicies || cachedPolicies.mtime !== mtime) cachedPolicies = { mtime, value: readWindowGlobal(POLICIES_FILE, 'JO_POLICIES') };
+  return cachedPolicies.value;
 }

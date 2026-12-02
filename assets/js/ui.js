@@ -340,7 +340,7 @@
           <div><h2 class="ftr__h">Help</h2><ul>
             <li><a href="track.html">Order Tracking</a></li><li><a href="faq.html">FAQ</a></li><li><a href="contact.html">Contact Us</a></li><li><a href="reviews.html">Reviews</a></li><li><a href="about.html">About Us</a></li></ul></div>
           <div><h2 class="ftr__h">Policies</h2><ul>
-            <li><a href="policies.html?p=shipping">Shipping Policy</a></li><li><a href="policies.html?p=refund">Refund Policy</a></li></ul>
+            <li><a href="policies.html?p=shipping">Shipping Policy</a></li><li><a href="policies.html?p=refund">Return &amp; Refund Policy</a></li><li><a href="policies.html?p=privacy">Privacy Policy</a></li><li><a href="policies.html?p=terms">Terms of Service</a></li></ul>
             <p style="margin-top:18px;font-size:13px"><span style="white-space:nowrap">WhatsApp ${CFG.contact.whatsappDisplay}</span><br>${CFG.contact.email}</p></div>
         </div>
         <div class="ftr__bar"><span>© ${new Date().getFullYear()} ${CFG.brand.name}. All rights reserved.</span><span>Prices in INR · Order easily on WhatsApp</span></div>
