@@ -42,15 +42,15 @@
     },
     {
       "source": "/product/:handle",
-      "destination": "/product.html"
+      "destination": "/product"
     },
     {
       "source": "/shop/:key",
-      "destination": "/shop.html"
+      "destination": "/shop"
     },
     {
       "source": "/policies/:key",
-      "destination": "/policies.html"
+      "destination": "/policies"
     }
   ],
   "headers": [
