@@ -629,12 +629,15 @@ describe('the live shop on Vercel (clickjacking, CSP headers, what is published)
       forApp.map((r) => r.source),
       ['/api/(.*)', '/admin', '/admin/(.*)', '/uploads/:name', '/assets/js/data.js', '/checkout.html', '/checkout']
     );
-    // the pages with a name in the address are the same static page, so they are not the app's
+    // The pages with a name in the address are the same static page, so they are not the app's. With cleanUrls on, Vercel
+    // serves product.html at /product (the file is not found at /product.html), so these must point at the clean path.
     assert.equal(cleanUrls, true, 'pages are shown without .html');
     assert.deepEqual(
       rewrites.filter((r) => r.destination !== '/api/index').map((r) => [r.source, r.destination]),
-      [['/product/:handle', '/product.html'], ['/shop/:key', '/shop.html'], ['/policies/:key', '/policies.html']]
+      [['/product/:handle', '/product'], ['/shop/:key', '/shop'], ['/policies/:key', '/policies']]
     );
+    // a page's file is served at its clean path, so a rewrite to "/shop.html" finds nothing and the page 404s
+    for (const r of rewrites.filter((x) => x.destination !== '/api/index')) assert.doesNotMatch(r.destination, /\.html$/, `${r.source} must point at the clean path`);
     // the same matching Vercel does, for the kinds of address used: ":name" is one path segment, "(.*)" is anything
     const sent = (url) => forApp.some((r) => new RegExp(`^${r.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(url));
     for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/assets/js/data.js', '/checkout.html', '/checkout']) {
