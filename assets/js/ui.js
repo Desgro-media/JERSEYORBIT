@@ -265,12 +265,12 @@
   })();
 
   const shellTop = `
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="${location.pathname}${location.search}#main">Skip to content</a>
     <div class="announce" role="region" aria-label="Announcements"><div class="announce__track">${marquee}</div><button class="announce__pause" type="button" data-motion aria-pressed="false" aria-label="Pause moving content">${ic('pause')}</button></div>
     <header class="hdr" id="hdr">
       <div class="hdr__inner">
         <button class="icon-btn hdr__burger" type="button" data-open="menu" aria-label="Open menu">${ic('menu')}</button>
-        <a class="hdr__logo" href="index.html" aria-label="${CFG.brand.name} — home"><img src="${CFG.brand.logo}" alt="${CFG.brand.name}" width="88" height="52"></a>
+        <a class="hdr__logo" href="/" aria-label="${CFG.brand.name} — home"><img src="${CFG.brand.logo}" alt="${CFG.brand.name}" width="88" height="52"></a>
         <nav class="hdr__nav" aria-label="Main">${navHtml}</nav>
         <div class="hdr__icons">
           <button class="icon-btn" type="button" data-open="search" aria-label="Search">${ic('search')}</button>
@@ -283,7 +283,7 @@
     <div class="overlay" id="overlay"></div>
 
     <div class="drawer drawer--left" id="menu" role="dialog" aria-modal="true" aria-label="Menu" inert>
-      <div class="drawer__head"><a href="index.html" class="hdr__logo" style="height:44px"><img src="${CFG.brand.logo}" alt="${CFG.brand.name}" width="74" height="44"></a><button class="icon-btn" type="button" data-close aria-label="Close menu">${ic('x')}</button></div>
+      <div class="drawer__head"><a href="/" class="hdr__logo" style="height:44px"><img src="${CFG.brand.logo}" alt="${CFG.brand.name}" width="74" height="44"></a><button class="icon-btn" type="button" data-close aria-label="Close menu">${ic('x')}</button></div>
       <div class="drawer__body" style="padding:0"><nav class="mnav" aria-label="Mobile">
         ${CFG.nav
           .map((n) =>
@@ -304,7 +304,7 @@
     </div>
 
     <section class="search" id="search" role="dialog" aria-modal="true" aria-label="Search" inert>
-      <form class="search__bar" action="shop.html" method="get" role="search">
+      <form class="search__bar" action="shop" method="get" role="search">
         <label class="search__field"><span class="sr-only">Search jerseys</span>${ic('search')}<input type="search" name="q" placeholder="Search jerseys, teams, players" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
         <button class="icon-btn" type="button" data-close aria-label="Close search">${ic('x')}</button>
       </form>
@@ -313,8 +313,8 @@
     </section>
 
     <nav class="tabbar" aria-label="Quick navigation">
-      <a href="index.html" ${page === 'home' ? 'aria-current="page"' : ''}>${ic('home')}Home</a>
-      <a href="shop.html" ${page === 'shop' ? 'aria-current="page"' : ''}>${ic('grid')}Category</a>
+      <a href="/" ${page === 'home' ? 'aria-current="page"' : ''}>${ic('home')}Home</a>
+      <a href="shop" ${page === 'shop' ? 'aria-current="page"' : ''}>${ic('grid')}Category</a>
       <button type="button" data-open="search">${ic('search')}Search</button>
       <button type="button" data-open="cart">${ic('bag')}Cart<span class="badge" data-cart-count>0</span></button>
     </nav>
@@ -338,9 +338,9 @@
           </div>
           <div><h2 class="ftr__h">Shop</h2><ul>${CFG.categories.slice(0, 9).map((c) => `<li><a href="${JO.url.shop(c.key)}">${esc(c.title)}</a></li>`).join('')}</ul></div>
           <div><h2 class="ftr__h">Help</h2><ul>
-            <li><a href="track.html">Order Tracking</a></li><li><a href="faq.html">FAQ</a></li><li><a href="contact.html">Contact Us</a></li><li><a href="reviews.html">Reviews</a></li><li><a href="about.html">About Us</a></li></ul></div>
+            <li><a href="track">Order Tracking</a></li><li><a href="faq">FAQ</a></li><li><a href="contact">Contact Us</a></li><li><a href="reviews">Reviews</a></li><li><a href="about">About Us</a></li></ul></div>
           <div><h2 class="ftr__h">Policies</h2><ul>
-            <li><a href="policies.html?p=shipping">Shipping Policy</a></li><li><a href="policies.html?p=refund">Return &amp; Refund Policy</a></li><li><a href="policies.html?p=privacy">Privacy Policy</a></li><li><a href="policies.html?p=terms">Terms of Service</a></li></ul>
+            <li><a href="policies/shipping">Shipping Policy</a></li><li><a href="policies/refund">Return &amp; Refund Policy</a></li><li><a href="policies/privacy">Privacy Policy</a></li><li><a href="policies/terms">Terms of Service</a></li></ul>
             <p style="margin-top:18px;font-size:13px"><span style="white-space:nowrap">WhatsApp ${CFG.contact.whatsappDisplay}</span><br>${CFG.contact.email}</p></div>
         </div>
         <div class="ftr__bar"><span>© ${new Date().getFullYear()} ${CFG.brand.name}. All rights reserved.</span><span>Prices in INR · Order easily on WhatsApp</span></div>
@@ -610,14 +610,14 @@
     $('[data-cart-label]').textContent = n ? `(${n})` : '';
     const refocus = JO.holdFocus(cartBody);
     if (!lines.length) {
-      cartBody.innerHTML = `<div class="empty"><div class="empty__art">${ic('bag')}</div><h3>Your cart is empty</h3><p>Looks like you haven’t picked a jersey yet.</p><a class="btn" href="shop.html">Continue shopping ${ic('arrow')}</a></div>`;
+      cartBody.innerHTML = `<div class="empty"><div class="empty__art">${ic('bag')}</div><h3>Your cart is empty</h3><p>Looks like you haven’t picked a jersey yet.</p><a class="btn" href="shop">Continue shopping ${ic('arrow')}</a></div>`;
       cartFoot.innerHTML = '';
       cartFoot.hidden = true;
     } else {
       cartFoot.hidden = false;
       cartBody.innerHTML = `${JO.shipBarHtml()}<ul>${lines.map((l) => JO.lineHtml(l)).join('')}</ul>`;
       cartFoot.innerHTML = `${JO.noteHtml()}${JO.cartTotalsHtml()}
-        <div class="foot-actions"><a class="btn btn--block" href="${JO.cart.checkoutUrl()}" data-checkout>Checkout ${ic('arrow')}</a><a class="btn btn--outline btn--block" href="cart.html">View cart</a></div>`;
+        <div class="foot-actions"><a class="btn btn--block" href="${JO.cart.checkoutUrl()}" data-checkout>Checkout ${ic('arrow')}</a><a class="btn btn--outline btn--block" href="cart">View cart</a></div>`;
     }
     refocus();
     JO.markLoaded(cartBody);
@@ -667,7 +667,7 @@
     const trending = JO.catProducts('new-drops', 4);
     sBody.innerHTML = `
       <div class="search__label">Popular searches</div>
-      <div class="chips">${CFG.searchSuggestions.map((s) => `<a class="chip" href="shop.html?q=${encodeURIComponent(s)}">${esc(s)}</a>`).join('')}</div>
+      <div class="chips">${CFG.searchSuggestions.map((s) => `<a class="chip" href="shop?q=${encodeURIComponent(s)}">${esc(s)}</a>`).join('')}</div>
       <div class="search__label">Browse</div>
       <div class="chips">${CFG.categories.slice(0, 8).map((c) => `<a class="chip" href="${JO.url.shop(c.key)}">${esc(c.title)}</a>`).join('')}</div>
       <div class="search__label">Trending now</div>
@@ -688,7 +688,7 @@
       return;
     }
     sBody.innerHTML = `<div class="search__label">${res.length} result${res.length > 1 ? 's' : ''}</div><div class="sres">${res.slice(0, 8).map(resRow).join('')}</div>
-      <div class="search__all"><a class="btn btn--block" href="shop.html?q=${encodeURIComponent(q)}">View all ${res.length} results ${ic('arrow')}</a></div>`;
+      <div class="search__all"><a class="btn btn--block" href="shop?q=${encodeURIComponent(q)}">View all ${res.length} results ${ic('arrow')}</a></div>`;
     JO.markLoaded(sBody);
   }
   function openSearch() {
@@ -723,7 +723,7 @@
     if (!a || a.target === '_blank') return;
     const u = new URL(a.href, location.href);
     if (u.origin !== location.origin && location.protocol !== 'file:') return;
-    if (!/\.html$/.test(u.pathname) || seen.has(u.pathname + u.search)) return;
+    if (/^\/(api|admin|uploads|assets)(\/|$)/.test(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname) || seen.has(u.pathname + u.search)) return;
     seen.add(u.pathname + u.search);
     const l = document.createElement('link');
     l.rel = 'prefetch';

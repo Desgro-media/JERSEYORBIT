@@ -81,11 +81,12 @@
 
   /* ---------- urls ---------- */
   JO.url = {
-    product: (p) => 'product.html?p=' + encodeURIComponent(p.h),
-    shop: (key) => (key && key !== 'all' ? 'shop.html?c=' + encodeURIComponent(key) : 'shop.html'),
+    // clean addresses: /product/<name> and /shop/<collection>. The old product.html?p= and shop.html?c= still work.
+    product: (p) => 'product/' + encodeURIComponent(p.h),
+    shop: (key) => (key && key !== 'all' ? 'shop/' + encodeURIComponent(key) : 'shop'),
   };
   JO.wa = (text, number = CFG.contact.whatsapp) => `https://wa.me/${number}${text ? '?text=' + encodeURIComponent(text) : ''}`;
-  JO.absUrl = (rel) => new URL(rel, location.href).href;
+  JO.absUrl = (rel) => new URL(rel, document.baseURI).href;
 
   /* sizes as shoppers think of them: some jerseys are labelled XXL, others 2XL (same as server/src/sizes.js) */
   const SAME_SIZE = { XXL: '2XL', XXXL: '3XL' };
@@ -131,7 +132,9 @@
     p.v.forEach((v) => byVid.set(v.id, { v, p }));
   });
   JO.byId = (id) => byId.get(Number(id));
-  JO.byHandle = (h) => byHandle.get(h);
+  // an address a product used to have (the shop is sent the old ones, for products whose address was changed)
+  const forwards = DATA.redirects || {};
+  JO.byHandle = (h) => byHandle.get(h) || (Object.prototype.hasOwnProperty.call(forwards, h) ? byHandle.get(forwards[h]) : undefined);
   JO.byVid = (id) => byVid.get(Number(id));
   JO.col = (key) => (!key || key === 'all' ? products : products.filter((p) => p.k.includes(key)));
   JO.cat = (key) => CFG.categories.find((c) => c.key === key);
@@ -313,7 +316,7 @@
     MAX_QTY,
     /** our own checkout page; pass [{ v, q }] for "Buy it now" so the cart is left alone */
     checkoutUrl(items) {
-      return items && items.length ? `checkout.html?buy=${items[0].v}:${items[0].q}` : 'checkout.html';
+      return items && items.length ? `checkout?buy=${items[0].v}:${items[0].q}` : 'checkout';
     },
   });
   window.addEventListener('storage', (e) => {

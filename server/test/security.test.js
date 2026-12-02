@@ -613,27 +613,34 @@ describe('the live shop on Vercel (clickjacking, CSP headers, what is published)
     const { headers } = await vercel();
     const staticFiles = new RegExp(`^${headers[0].source}$`);
     // two policies on one answer would both apply, and the stricter shop rules would break the admin panel
-    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/checkout.html', '/assets/js/data.js']) {
+    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/checkout.html', '/checkout', '/assets/js/data.js']) {
       assert.ok(!staticFiles.test(url), `${url} is answered by the app`);
     }
-    for (const url of ['/', '/shop.html', '/404.html', '/assets/css/main.css', '/assets/js/core.js', '/assets/img/logo.svg', '/no/such/page']) {
+    for (const url of ['/', '/shop', '/shop.html', '/shop/new-drops', '/product/some-jersey', '/policies/privacy', '/404.html', '/assets/css/main.css', '/assets/js/core.js', '/assets/img/logo.svg', '/checkout-guide', '/no/such/page']) {
       assert.ok(staticFiles.test(url), `${url} is served by Vercel`);
     }
   });
 
   test('everything the app answers is sent to it', async () => {
-    const { rewrites } = await vercel();
+    const config = await vercel();
+    const { rewrites, cleanUrls } = config;
+    const forApp = rewrites.filter((r) => r.destination === '/api/index');
     assert.deepEqual(
-      rewrites.map((r) => r.source),
-      ['/api/(.*)', '/admin', '/admin/(.*)', '/uploads/:name', '/assets/js/data.js', '/checkout.html']
+      forApp.map((r) => r.source),
+      ['/api/(.*)', '/admin', '/admin/(.*)', '/uploads/:name', '/assets/js/data.js', '/checkout.html', '/checkout']
     );
-    assert.ok(rewrites.every((r) => r.destination === '/api/index'));
+    // the pages with a name in the address are the same static page, so they are not the app's
+    assert.equal(cleanUrls, true, 'pages are shown without .html');
+    assert.deepEqual(
+      rewrites.filter((r) => r.destination !== '/api/index').map((r) => [r.source, r.destination]),
+      [['/product/:handle', '/product.html'], ['/shop/:key', '/shop.html'], ['/policies/:key', '/policies.html']]
+    );
     // the same matching Vercel does, for the kinds of address used: ":name" is one path segment, "(.*)" is anything
-    const sent = (url) => rewrites.some((r) => new RegExp(`^${r.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(url));
-    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/assets/js/data.js', '/checkout.html']) {
+    const sent = (url) => forApp.some((r) => new RegExp(`^${r.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(url));
+    for (const url of ['/api/health', '/api/admin/login', '/admin', '/admin/', '/admin/js/lib.js', '/uploads/photo-480.webp', '/assets/js/data.js', '/checkout.html', '/checkout']) {
       assert.ok(sent(url), `${url} must reach the app`);
     }
-    for (const url of ['/', '/shop.html', '/assets/js/core.js', '/assets/css/main.css']) assert.ok(!sent(url), `${url} is served by Vercel`);
+    for (const url of ['/', '/shop', '/shop/new-drops', '/product/some-jersey', '/policies/privacy', '/cart', '/assets/js/core.js', '/assets/css/main.css']) assert.ok(!sent(url), `${url} is served by Vercel`);
     const entry = await import('../../api/index.mjs');
     assert.equal(typeof entry.default, 'function');
   });

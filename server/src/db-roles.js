@@ -22,6 +22,7 @@ export const TABLE_GRANTS = {
   settings: 'SELECT, INSERT, UPDATE, DELETE',
   site_images: 'SELECT, INSERT, DELETE',
   rate_limits: 'SELECT, INSERT, UPDATE, DELETE',
+  product_old_addresses: 'SELECT, INSERT, UPDATE, DELETE',
 };
 const SEQUENCES = ['order_number_seq'];
 

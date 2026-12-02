@@ -4,6 +4,7 @@
   "installCommand": "npm ci --prefix server",
   "buildCommand": "node tools/vercel-build.mjs",
   "outputDirectory": "public",
+  "cleanUrls": true,
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60,
@@ -34,11 +35,27 @@
     {
       "source": "/checkout.html",
       "destination": "/api/index"
+    },
+    {
+      "source": "/checkout",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/product/:handle",
+      "destination": "/product.html"
+    },
+    {
+      "source": "/shop/:key",
+      "destination": "/shop.html"
+    },
+    {
+      "source": "/policies/:key",
+      "destination": "/policies.html"
     }
   ],
   "headers": [
     {
-      "source": "/((?!api/|admin|uploads/|checkout\\.html|assets/js/data\\.js).*)",
+      "source": "/((?!api/|admin|uploads/|checkout(?![\\w-])|assets/js/data\\.js).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

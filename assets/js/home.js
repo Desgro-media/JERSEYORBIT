@@ -39,7 +39,7 @@
   const tilesHtml = `
     <section class="section section--tight" aria-labelledby="cat-t">
       <div class="wrap">
-        <div class="sec-head"><div><h2 id="cat-t">Shop by category</h2></div><a class="link-arrow" href="shop.html">View all ${ic('arrow')}</a></div>
+        <div class="sec-head"><div><h2 id="cat-t">Shop by category</h2></div><a class="link-arrow" href="shop">View all ${ic('arrow')}</a></div>
         <div class="tiles">
           ${CFG.categories
             .map((c, i) => {
@@ -123,7 +123,7 @@
   const reviewsHtml = `
     <section class="section section--soft" aria-labelledby="rev-t">
       <div class="wrap">
-        <div class="sec-head"><div><h2 id="rev-t">What our customers say</h2><p>Real messages from our WhatsApp and Instagram chats, plus Google reviews.</p></div><div class="sec-head__r">${JO.railNav()}<a class="link-arrow" href="reviews.html">All reviews ${ic('arrow')}</a></div></div>
+        <div class="sec-head"><div><h2 id="rev-t">What our customers say</h2><p>Real messages from our WhatsApp and Instagram chats, plus Google reviews.</p></div><div class="sec-head__r">${JO.railNav()}<a class="link-arrow" href="reviews">All reviews ${ic('arrow')}</a></div></div>
         ${JO.rail(CFG.chatReviews.map(JO.chatCard).join('') + CFG.reviews.map((r, i) => (r.slider ? JO.revSlide(r, i) : '')).join(''), 'rail--chats')}
       </div>
     </section>`;
@@ -135,7 +135,7 @@
         <div data-reveal style="--i:1">
           <p>Football isn’t just a game. It’s the 90th-minute winner, the roar of the stadium, the badge over your heart. We believe the kit you wear should match the passion you feel.</p>
           <p>Based in Kerala — a land where football is a religion — we bring you jerseys that look and feel professional, delivered fast across India.</p>
-          <div class="hero__cta"><a class="btn" href="about.html">Our story ${ic('arrow')}</a><a class="btn btn--outline" href="${CFG.contact.instagram}" target="_blank" rel="noopener">${ic('instagram')} ${esc(CFG.contact.instagramHandle)}</a></div>
+          <div class="hero__cta"><a class="btn" href="about">Our story ${ic('arrow')}</a><a class="btn btn--outline" href="${CFG.contact.instagram}" target="_blank" rel="noopener">${ic('instagram')} ${esc(CFG.contact.instagramHandle)}</a></div>
         </div>
       </div>
     </section>`;
@@ -166,7 +166,7 @@
 
   const wildBtn = $('[data-wild]');
   if (wildBtn && WS.state === 'open') {
-    wildBtn.addEventListener('click', () => (location.href = 'checkout.html?wildcard=1'));
+    wildBtn.addEventListener('click', () => (location.href = 'checkout?wildcard=1'));
     // today's places left, asked from the server; if it can't answer, the checkout checks again
     JO.getJson('api/wildcard').then((live) => {
       if (!live) return;

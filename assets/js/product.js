@@ -9,12 +9,20 @@
     $$ = JO.$$,
     money = JO.money;
   const main = $('#main');
-  const handle = new URLSearchParams(location.search).get('p');
+  // /product/<name>, or the older product.html?p=<name>
+  const inPath = /^\/product\/([^/]+)\/?$/.exec(location.pathname);
+  const handle = inPath ? decodeURIComponent(inPath[1]) : new URLSearchParams(location.search).get('p');
   const p = JO.byHandle(handle);
+  // opened through an old address: show the current one in the address bar
+  if (p && p.h !== handle) {
+    try {
+      history.replaceState(null, '', JO.url.product(p) + location.search.replace(/[?&]p=[^&]*/, '').replace(/^&/, '?'));
+    } catch (e) {}
+  }
 
   if (!p) {
     document.title = 'Jersey not found — Jersey Orbit';
-    main.innerHTML = `<div class="wrap"><div class="nf"><h1>4<span>0</span>4</h1><h2 style="font-size:32px;text-transform:uppercase;margin-bottom:12px">We couldn’t find that jersey</h2><p style="color:var(--muted);margin-bottom:24px">It may have sold out and been removed, or the link is old.</p><a class="btn" href="shop.html">Browse categories ${ic('arrow')}</a></div></div>`;
+    main.innerHTML = `<div class="wrap"><div class="nf"><h1>4<span>0</span>4</h1><h2 style="font-size:32px;text-transform:uppercase;margin-bottom:12px">We couldn’t find that jersey</h2><p style="color:var(--muted);margin-bottom:24px">It may have sold out and been removed, or the link is old.</p><a class="btn" href="shop">Browse categories ${ic('arrow')}</a></div></div>`;
     return;
   }
 
@@ -113,13 +121,13 @@
       </div>
 
       ${JO.acc('Product details', detailsBody, true)}
-      ${JO.acc('Shipping & delivery', `<ul><li>Kerala: <strong>${k.minDays}–${k.maxDays} business days</strong></li><li>Rest of India: <strong>${r.minDays}–${r.maxDays} business days</strong></li><li>Flat <strong>${money(CFG.shippingFee)}</strong> shipping all over India${CFG.freeShippingJerseys ? `, <strong>free</strong> on ${CFG.freeShippingJerseys} or more jerseys (socks don’t count)` : ''}.</li><li>Orders are processed and dispatched within 24 hours (excluding Sundays and public holidays).</li></ul><p style="margin-top:12px"><a href="policies.html?p=shipping" style="text-decoration:underline">Read the full shipping policy</a></p>`)}
-      ${JO.acc('Returns & exchange', `<p>We do not accept returns or exchanges for size issues, change of mind or dislike of the product — please check the size guide before ordering.</p><p>Returns or exchanges are only possible for <strong>damaged / defective</strong> or <strong>wrong</strong> items, reported within <strong>48 hours</strong> of delivery with a continuous, unedited <strong>unboxing video</strong>.</p><p style="margin:0"><a href="policies.html?p=refund" style="text-decoration:underline">Read the full return &amp; refund policy</a></p>`)}
+      ${JO.acc('Shipping & delivery', `<ul><li>Kerala: <strong>${k.minDays}–${k.maxDays} business days</strong></li><li>Rest of India: <strong>${r.minDays}–${r.maxDays} business days</strong></li><li>Flat <strong>${money(CFG.shippingFee)}</strong> shipping all over India${CFG.freeShippingJerseys ? `, <strong>free</strong> on ${CFG.freeShippingJerseys} or more jerseys (socks don’t count)` : ''}.</li><li>Orders are processed and dispatched within 24 hours (excluding Sundays and public holidays).</li></ul><p style="margin-top:12px"><a href="policies/shipping" style="text-decoration:underline">Read the full shipping policy</a></p>`)}
+      ${JO.acc('Returns & exchange', `<p>We do not accept returns or exchanges for size issues, change of mind or dislike of the product — please check the size guide before ordering.</p><p>Returns or exchanges are only possible for <strong>damaged / defective</strong> or <strong>wrong</strong> items, reported within <strong>48 hours</strong> of delivery with a continuous, unedited <strong>unboxing video</strong>.</p><p style="margin:0"><a href="policies/refund" style="text-decoration:underline">Read the full return &amp; refund policy</a></p>`)}
     </div>`;
 
   main.innerHTML = `
     <div class="wrap" style="padding-top:clamp(14px,2vw,22px)">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="${JO.url.shop(mainCat)}">${esc(mainCat === 'all' ? 'Category' : JO.catTitle(mainCat))}</a><span aria-hidden="true">/</span><span>${esc(p.t.length > 38 ? p.t.slice(0, 36) + '…' : p.t)}</span></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="${JO.url.shop(mainCat)}">${esc(mainCat === 'all' ? 'Category' : JO.catTitle(mainCat))}</a><span aria-hidden="true">/</span><span>${esc(p.t.length > 38 ? p.t.slice(0, 36) + '…' : p.t)}</span></nav>
       <div class="pdp">${gallery}${info}</div>
     </div>
     <section class="section section--tight" data-similar hidden>

@@ -54,13 +54,13 @@ window.JO_CONFIG = {
   },
 
   nav: [
-    { label: 'Home', href: 'index.html', page: 'home' },
-    { label: 'Category', href: 'shop.html', page: 'shop', mega: true },
-    { label: 'Order Tracking', href: 'track.html', page: 'track' },
-    { label: 'Reviews', href: 'reviews.html', page: 'reviews' },
-    { label: 'About', href: 'about.html', page: 'about' },
-    { label: 'Contact Us', href: 'contact.html', page: 'contact' },
-    { label: 'FAQ', href: 'faq.html', page: 'faq' },
+    { label: 'Home', href: '/', page: 'home' },
+    { label: 'Category', href: 'shop', page: 'shop', mega: true },
+    { label: 'Order Tracking', href: 'track', page: 'track' },
+    { label: 'Reviews', href: 'reviews', page: 'reviews' },
+    { label: 'About', href: 'about', page: 'about' },
+    { label: 'Contact Us', href: 'contact', page: 'contact' },
+    { label: 'FAQ', href: 'faq', page: 'faq' },
   ],
 
   // Category tiles / mega menu. `key` matches a product collection key in data.js, except full-sleeve and
@@ -167,8 +167,8 @@ window.JO_CONFIG = {
     { q: 'How long does delivery take?', a: 'Kerala orders are typically delivered within <strong>2–5 business days</strong>. The rest of India takes <strong>5–9 business days</strong>. Orders are processed and dispatched within 24 hours (excluding Sundays and public holidays).' },
     { q: 'How much is shipping?', a: 'A flat rate of <strong>₹49 all over India</strong>, added at checkout. Shipping is <strong>free when you buy 3 or more jerseys</strong> (socks do not count towards the three).' },
     { q: 'Do you ship outside India?', a: 'Yes. At checkout choose <strong>Outside India</strong> and send us the order on <strong>WhatsApp</strong> (+91 89434 78770). We confirm the shipping cost there and take payment there, not on this website.' },
-    { q: 'How do I track my order?', a: 'Check your status on the <a href="track.html">Order Tracking</a> page with your order number and phone number. Once your jersey ships we also send you a tracking ID on <strong>WhatsApp or email</strong>.' },
-    { q: 'Can I return or exchange a jersey?', a: 'We do not accept returns or exchanges for size issues, change of mind, or dislike of the product. Returns or exchanges are only possible if the jersey arrives <strong>damaged / defective</strong> or if we sent the <strong>wrong product</strong>. See the full <a href="policies.html?p=refund">Return &amp; Refund Policy</a>.' },
+    { q: 'How do I track my order?', a: 'Check your status on the <a href="track">Order Tracking</a> page with your order number and phone number. Once your jersey ships we also send you a tracking ID on <strong>WhatsApp or email</strong>.' },
+    { q: 'Can I return or exchange a jersey?', a: 'We do not accept returns or exchanges for size issues, change of mind, or dislike of the product. Returns or exchanges are only possible if the jersey arrives <strong>damaged / defective</strong> or if we sent the <strong>wrong product</strong>. See the full <a href="policies/refund">Return &amp; Refund Policy</a>.' },
     { q: 'What do I need to claim a damaged or wrong item?', a: 'A continuous, <strong>unedited unboxing video</strong> showing the package being opened for the first time, with the label and the defect or error clearly visible. Claims must be reported within <strong>48 hours of delivery</strong> on WhatsApp or email, with your order details and the video.' },
     { q: 'How do I pick the right size?', a: 'Open the <strong>Find your size</strong> guide on any product page. Because size-related returns are not accepted, message us on WhatsApp if you are unsure and we will help you choose.' },
     { q: 'A size I want is sold out — what can I do?', a: 'Tap the sold-out size on the product page and choose <strong>Ask about restock</strong> — it opens WhatsApp with the jersey details filled in.' },

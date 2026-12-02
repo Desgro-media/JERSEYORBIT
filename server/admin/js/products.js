@@ -68,6 +68,7 @@ const productRow = (p, movable) => `<li class="product-row">
     <span class="num">${priceText(p)}</span>
     <span class="tags">${p.published ? '' : tag('hidden', 'Hidden')}${p.sellable ? '' : tag('soldout', 'Sold out')}${p.sellable && p.lowStock ? tag('pending', 'Low stock') : ''}</span>
   </a>
+  <a class="btn btn--outline btn--xs product-row__edit" href="#/products/${p.id}" aria-label="Edit ${esc(p.title)}">Edit</a>
   ${
     movable
       ? `<span class="movers"><button type="button" class="btn btn--outline btn--xs" data-move="up" data-id="${p.id}" aria-label="Move ${esc(p.title)} up">▲</button><button type="button" class="btn btn--outline btn--xs" data-move="down" data-id="${p.id}" aria-label="Move ${esc(p.title)} down">▼</button></span>`

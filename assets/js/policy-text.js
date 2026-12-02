@@ -7,10 +7,11 @@
      **bold words**    [link text](https://example.com)
 
    Nothing typed here can become HTML or a script: the text is only ever added to the page as text. A link is made only
-   for an https:// address, a mailto: address, a tel: number or one of the shop's own pages (for example track.html);
+   for an https:// address, a mailto: address, a tel: number or one of the shop's own pages (for example track);
    anything else is shown exactly as it was typed. */
 (() => {
-  const SHOP_PAGE = /^[a-z0-9-]+\.html(\?[\w=&.%-]*)?(#[\w-]*)?$/i;
+  // one of the shop's own pages: track, track.html, policies/privacy, product/<name>, with an optional ?query and #part
+  const SHOP_PAGE = /^[a-z0-9-]+(\.html)?(\/(?!\.)[a-z0-9._-]+)?(\?[\w=&.%-]*)?(#[\w-]*)?$/i;
   const safeLink = (href) =>
     /^https:\/\/[^\s<>"']+$/i.test(href) || /^mailto:[^\s<>"',;@]+@[^\s<>"',;@]+$/i.test(href) || /^tel:\+?\d{5,15}$/.test(href) || SHOP_PAGE.test(href);
 

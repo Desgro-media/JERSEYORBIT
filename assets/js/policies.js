@@ -25,7 +25,7 @@ The shipping charge is added at checkout, before you pay.
 All orders are processed and dispatched within 24 hours of placement (excluding Sundays and public holidays). We start processing an order once its payment has been received. You will get a confirmation once your order is packed and ready to ship.
 
 ## 4. Tracking your order
-Once your order ships, we share a tracking ID on WhatsApp or email. You can also check its status on the [Order Tracking](track.html) page, using your order number and the phone number on the order.
+Once your order ships, we share a tracking ID on WhatsApp or email. You can also check its status on the [Order Tracking](track) page, using your order number and the phone number on the order.
 
 ## 5. Delivery address and delays
 Please check your address, PIN code and phone number before you order, because the courier needs them to reach you. If a courier cannot reach you, we will contact you on the phone number or WhatsApp number you gave us. We are not responsible for delays caused by the courier, the weather, strikes or other events outside our control.
@@ -162,10 +162,10 @@ Please check your order carefully. If you want to cancel, contact us as soon as 
 You agree that you are buying for your own use, and not to sell the jerseys again.
 
 ## 4. Shipping and delivery
-Delivery times, shipping charges and orders outside India are explained in our [Shipping Policy](policies.html?p=shipping). Delivery times are estimates.
+Delivery times, shipping charges and orders outside India are explained in our [Shipping Policy](policies/shipping). Delivery times are estimates.
 
 ## 5. Returns and refunds
-Returns, exchanges and refunds follow our [Return & Refund Policy](policies.html?p=refund).
+Returns, exchanges and refunds follow our [Return & Refund Policy](policies/refund).
 
 ## 6. Orbit Wildcard
 The Orbit Wildcard is a surprise jersey. We pick one jersey at random in your size, and you do not choose which. The number of Wildcard orders we take each day is limited. A Wildcard order can be placed once per phone number per day. The Return & Refund Policy explains what happens if the jersey is damaged, defective or wrong.
@@ -192,7 +192,7 @@ We try to keep the website correct, but it can contain mistakes, for example in 
 We provide the website “as it is”, and we cannot promise that it will always work without a break. As far as the law allows, we are not responsible for loss that we could not reasonably have expected, and our responsibility for a problem with an order is limited to the amount you paid for that order. Nothing in these terms takes away any right that you have under the law, including consumer protection law, and that cannot be taken away by agreement.
 
 ## 12. Your information
-How we use your personal information is explained in our [Privacy Policy](policies.html?p=privacy).
+How we use your personal information is explained in our [Privacy Policy](policies/privacy).
 
 ## 13. Governing law
 These terms follow the laws of India. Courts in Kerala, India, can decide any dispute about them, except where the law gives you the right to go to another court.

@@ -304,6 +304,11 @@ export async function updateProduct(db, id, input, by) {
       throw err;
     }
     await setCollections(c, id, data.collections);
+    if (handle !== current.handle) {
+      // links to the old address keep opening this product; one that comes back to an old address no longer needs a forward
+      await c.query('INSERT INTO product_old_addresses (handle, product_id) VALUES ($1, $2) ON CONFLICT (handle) DO UPDATE SET product_id = excluded.product_id', [current.handle, id]);
+      await c.query('DELETE FROM product_old_addresses WHERE handle = $1', [handle]);
+    }
 
     const after = await getProduct(c, id);
     const changes = describeChanges(before, after);

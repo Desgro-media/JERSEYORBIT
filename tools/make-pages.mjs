@@ -39,6 +39,7 @@ const tpl = (key, title, desc) => `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${key === 'checkout' ? CHECKOUT_CSP : CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base href="/">
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <meta name="theme-color" content="#ffffff">
