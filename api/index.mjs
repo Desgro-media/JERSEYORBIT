@@ -14,6 +14,7 @@ export default async function handler(req, res) {
     res.statusCode = 503;
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.setHeader('cache-control', 'no-store');
+    res.setHeader('x-shop-stage', 'load'); // tells whoever is looking at the answer which step failed (the reason is in the log)
     res.end(JSON.stringify({ error: 'SERVER_ERROR', message: 'The shop is temporarily unavailable. Please try again in a moment.' }));
     return;
   }

@@ -4,7 +4,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import * as vercelBlob from '@vercel/blob';
 import { AppError } from './errors.js';
 
 export const PHOTO_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(480|768|1200|1920)\.webp$/;
@@ -29,7 +28,10 @@ export function diskStorage(dir) {
 
 /* A Vercel Blob store (public). `open` fetches a photo from it, so that photos keep the shop's own
    address, /uploads/..., and the page's security rules need no other site named in them. */
-export function blobStorage(token, { blob = vercelBlob, fetch = globalThis.fetch } = {}) {
+export function blobStorage(token, { blob, fetch = globalThis.fetch } = {}) {
+  // the Blob package is loaded when it is first needed, so the shop starts even where it cannot be loaded
+  let sdk = blob ? Promise.resolve(blob) : null;
+  const loadBlob = () => (sdk ??= import('@vercel/blob'));
   let base = null; // https://<store>.public.blob.vercel-storage.com/, learned from the first answer
   const pathname = (name) => `${FOLDER}/${name}`;
   const learn = (url, name) => {
@@ -39,7 +41,7 @@ export function blobStorage(token, { blob = vercelBlob, fetch = globalThis.fetch
     kind: 'blob',
     prepare: async () => {},
     async put(name, buffer) {
-      const stored = await blob.put(pathname(name), buffer, {
+      const stored = await (await loadBlob()).put(pathname(name), buffer, {
         access: 'public',
         token,
         contentType: 'image/webp',
@@ -49,17 +51,18 @@ export function blobStorage(token, { blob = vercelBlob, fetch = globalThis.fetch
       learn(stored.url, name);
     },
     async remove(names) {
-      if (names.length) await blob.del(names.map(pathname), { token });
+      if (names.length) await (await loadBlob()).del(names.map(pathname), { token });
     },
     /** the photo as { stream, size }, or null if there is no such photo */
     async open(name) {
       if (!PHOTO_NAME.test(name)) return null;
       let url = base && base + pathname(name);
       if (!url) {
+        const sdk = await loadBlob();
         try {
-          url = (await blob.head(pathname(name), { token })).url;
+          url = (await sdk.head(pathname(name), { token })).url;
         } catch (err) {
-          if (err instanceof blob.BlobNotFoundError) return null;
+          if (err instanceof sdk.BlobNotFoundError) return null;
           throw err;
         }
         learn(url, name);

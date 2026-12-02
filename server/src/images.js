@@ -1,6 +1,5 @@
 /* Turns an uploaded photo into the two WebP sizes the storefront uses. */
 import crypto from 'node:crypto';
-import sharp from 'sharp';
 import { invalid } from './errors.js';
 
 const PHOTO_SIZES = { small: 480, large: 1200, quality: 82 };
@@ -9,13 +8,27 @@ export const BANNER_SIZES = { small: 768, large: 1920, quality: 86 };
 const MAX_PIXELS = 60e6; // stops a tiny file that expands into a huge image
 const UPLOAD_NAME = /^uploads\/([0-9a-f-]{36}-(?:480|768|1200|1920)\.webp)$/;
 
-/* Only the JPEG, PNG and WebP decoders may run. Otherwise a file posing as a photo (SVG, TIFF, GIF…)
+/* sharp has a native part. It is loaded when the first photo is processed, not when the server starts, so a
+   host where it cannot load still runs the shop, and only a photo upload says why it failed.
+   Only the JPEG, PNG and WebP decoders may run. Otherwise a file posing as a photo (SVG, TIFF, GIF…)
    is opened by its own decoder before it can be refused, and a flaw in any of those could be reached. */
-sharp.block({ operation: ['VipsForeignLoad'] });
-sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'] });
+let loading;
+const loadSharp = () =>
+  (loading ??= import('sharp').then(
+    ({ default: sharp }) => {
+      sharp.block({ operation: ['VipsForeignLoad'] });
+      sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'] });
+      return sharp;
+    },
+    (err) => {
+      loading = undefined; // try again on the next photo
+      throw err;
+    }
+  ));
 
 /** `storage` is where the photos go (see storage.js) */
 export async function saveImage(buffer, storage, { quality, ...sizes } = PHOTO_SIZES) {
+  const sharp = await loadSharp();
   const open = () => sharp(buffer, { limitInputPixels: MAX_PIXELS });
   const bad = () => invalid('That file isn’t a photo we can read. Use a JPG, PNG or WebP image.');
 
