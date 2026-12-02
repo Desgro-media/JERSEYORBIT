@@ -1,9 +1,12 @@
 /* Preparing the database during a Vercel build: nothing has to be run from a computer with a connection to it. */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { createDb } from '../src/db.js';
-import { setUpDatabase, shouldSetUp } from '../src/deploy-setup.js';
-import { loadEnv } from '../src/env.js';
+import { setUpDatabase, settingsProblem, shouldSetUp } from '../src/deploy-setup.js';
+import { loadEnv, ROOT } from '../src/env.js';
 import { TEST_URL, data, setUp } from './helpers.js';
 
 const ROLE = 'jerseyorbit_deploy_test'; // not the real role name: roles are shared by every database on the server
@@ -210,5 +213,29 @@ describe('getting back in, or changing the username, from the project settings',
     assert.match(log, /The admin account was not changed/);
     assert.ok(!log.includes('weakpw2'));
     assert.deepEqual(await hashes(), before);
+  });
+});
+
+describe('a wrong setting stops the build, and says which one', () => {
+  const live = { DATABASE_URL: 'postgres://shop:a-real-password@db.example/shop', NODE_ENV: 'production' };
+
+  test('settingsProblem names the setting, and is null when all is well', () => {
+    assert.equal(settingsProblem(live), null);
+    assert.match(settingsProblem({ ...live, RAZORPAY_KEY_ID: '"rzp_test_abcdefghijklmn"', RAZORPAY_KEY_SECRET: 'secret' }), /RAZORPAY_KEY_ID should be only the key id/);
+    assert.match(settingsProblem({ ...live, RAZORPAY_KEY_ID: 'rzp_test_abcdefghijklmn' }), /Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET/);
+    assert.match(settingsProblem({ NODE_ENV: 'production' }), /DATABASE_URL is not set/);
+    assert.equal(settingsProblem({ ...live, RAZORPAY_KEY_ID: 'rzp_test_abcdefghijklmn', RAZORPAY_KEY_SECRET: 'x'.repeat(24) }), null);
+  });
+
+  test('the real build script stops with that message, and does not blame the database or touch it', async () => {
+    const script = path.join(ROOT, 'tools', 'vercel-build.mjs');
+    const env = { PATH: process.env.PATH, ...live, VERCEL_ENV: 'production', RAZORPAY_KEY_ID: 'not-a-key', RAZORPAY_KEY_SECRET: 'x'.repeat(24) };
+    const failed = await promisify(execFile)(process.execPath, [script], { env, cwd: ROOT }).then(() => null, (err) => err);
+    assert.ok(failed, 'the build must fail');
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, /A setting in the Vercel project is not valid: RAZORPAY_KEY_ID/);
+    assert.match(failed.stderr, /Nothing was deployed, so the live site is unchanged/);
+    assert.doesNotMatch(failed.stderr + failed.stdout, /database could not be prepared|Preparing the database/);
+    assert.ok(!(failed.stderr + failed.stdout).includes('x'.repeat(24)), 'no secret is printed');
   });
 });

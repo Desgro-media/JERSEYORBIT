@@ -25,6 +25,17 @@ export function shouldSetUp(env = process.env) {
   return env.VERCEL_ENV === 'production';
 }
 
+/** why the project's settings cannot start the shop, or null. It is checked while building, so a mistake in a setting
+    stops the build (the live site stays as it is) instead of taking the shop down once it is deployed. */
+export function settingsProblem(env = process.env) {
+  try {
+    loadEnv(env);
+    return null;
+  } catch (err) {
+    return err.message;
+  }
+}
+
 export async function setUpDatabase({ env = process.env, log = console.log, appRole = APP_ROLE } = {}) {
   const db = createDb(loadEnv(env).ownerUrl, { max: 2 });
   try {
