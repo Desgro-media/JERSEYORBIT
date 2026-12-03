@@ -74,7 +74,7 @@ a.stat:hover { border-color: var(--ink); }
 /* a long name with no spaces wraps instead of running into the next column */
 .list li > a > span { min-width: 0; overflow-wrap: anywhere; }
 .list b { color: var(--ink); }
-.orders a { grid-template-columns: 110px minmax(0, 1fr) 110px auto; }
+.orders a { grid-template-columns: 190px minmax(0, 1fr) 110px auto; } /* the first column holds a full date and time on one line */
 .products a { grid-template-columns: 52px minmax(0, 1fr) auto minmax(0, auto); }
 .products img, .noimg { width: 52px; height: 68px; object-fit: cover; border-radius: 6px; background: var(--soft); }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
